@@ -106,7 +106,7 @@ The menu allows installing, updating, uninstalling, diagnosing, testing temperat
 
 ```bash
 # Baixe o pacote .deb da release
-curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.1.1/rise-mode-lcd_0.1.1-1_amd64.deb -o rise-mode-lcd.deb
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.2.8/rise-mode-lcd_0.2.8-1_amd64.deb -o rise-mode-lcd.deb
 
 # Instale (instala dependências, configura udev + systemd, inicia o serviço)
 sudo dpkg -i rise-mode-lcd.deb
@@ -119,7 +119,7 @@ sudo apt-get install -f
 
 ```bash
 # Baixe o pacote .rpm da release
-curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.1.1/rise-mode-lcd-0.1.1-1.x86_64.rpm -o rise-mode-lcd.rpm
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.2.8/rise-mode-lcd-0.2.8-1.x86_64.rpm -o rise-mode-lcd.rpm
 
 # Instale (instala dependências, configura udev + systemd, inicia o serviço)
 sudo dnf install -y rise-mode-lcd.rpm
@@ -139,20 +139,20 @@ Após instalar, basta fazer logout/login (ou `sudo udevadm trigger`) para o disp
 
 ---
 
-## 📦 Release v0.1.1
+## 📦 Release v0.2.8
 
 | Asset | Descrição / Description |
 |-------|-------------------------|
 | `rise-mode-lcd-x86_64` | **Produção** — estático, headless, ~61 KB |
 | `rise-mode-lcd-x86_64-debug` | Debug — símbolos, ~1.5 MB |
 | `install.sh` | Instalador universal (Debian/Ubuntu/Fedora/Arch/openSUSE) |
-| `rise-mode-lcd_0.1.1-1_amd64.deb` | Pacote Debian/Ubuntu — instala dependências, udev + systemd |
-| `rise-mode-lcd-0.1.1-1.x86_64.rpm` | Pacote Fedora/RHEL — instala dependências, udev + systemd |
+| `rise-mode-lcd_0.2.8-1_amd64.deb` | Pacote Debian/Ubuntu — instala dependências, udev + systemd |
+| `rise-mode-lcd-0.2.8-1.x86_64.rpm` | Pacote Fedora/RHEL — instala dependências, udev + systemd |
 | `rise-mode-lcd-x86_64` | **Production** — static, headless, ~61 KB |
 | `rise-mode-lcd-x86_64-debug` | Debug — symbols, ~1.5 MB |
 | `install.sh` | Universal installer (Debian/Ubuntu/Fedora/Arch/openSUSE) |
-| `rise-mode-lcd_0.1.1-1_amd64.deb` | Debian/Ubuntu package — installs deps, udev + systemd |
-| `rise-mode-lcd-0.1.1-1.x86_64.rpm` | Fedora/RHEL package — installs deps, udev + systemd |
+| `rise-mode-lcd_0.2.8-1_amd64.deb` | Debian/Ubuntu package — installs deps, udev + systemd |
+| `rise-mode-lcd-0.2.8-1.x86_64.rpm` | Fedora/RHEL package — installs deps, udev + systemd |
 
 ---
 

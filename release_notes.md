@@ -1,3 +1,19 @@
+## Rise Mode Linux Display 0.2.8
+
+Release de correções da auditoria de código (segurança e robustez).
+Release with fixes from the code audit (security and robustness).
+
+### 🛠 Correções / Fixes (0.2.8)
+
+- `src/main.c`: parser do descritor HID usa aritmética sem sinal com clamp — descritores malformados não causam overflow / HID descriptor parser uses unsigned arithmetic with clamp — malformed descriptors can't overflow
+- `src/main.c`: `--temp`, `--threshold` e `--interval` validam números estritamente; argumento inválido sai com erro em vez de virar 0 silenciosamente / strict numeric validation; invalid args error out instead of silently becoming 0
+- `install.sh`: checksum verificado contra o asset `SHA256SUMS` da release (não mais fixo no script) — atualizações voltam a funcionar / checksum verified against the release `SHA256SUMS` asset (no longer hardcoded) — updates work again
+- `install.sh`: download do binário usa `mktemp` (evita race/TOCTOU) e o código-fonte é validado antes de compilar / binary download uses `mktemp` (avoids TOCTOU) and source is validated before compiling
+- `install.sh`: `raw.githubusercontent.com` primeiro; API do GitHub só como fallback (evita rate limit) / raw.githubusercontent first; GitHub API only as fallback (avoids rate limit)
+- `packaging`: macro `%{SOURCE0}` corrigida no spec RPM; versões 0.2.8 em .deb/.rpm / `%{SOURCE0}` macro fixed in RPM spec; 0.2.8 versions
+
+---
+
 ## Rise Mode Linux Display v0.1.1
 
 Daemon Linux para mostrar temperatura da CPU no display 7-segmentos do water cooler **Rise Mode Aura Ice / Husky** via USB HID (VID:AA88 PID:8666).

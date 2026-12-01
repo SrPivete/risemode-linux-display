@@ -24,3 +24,8 @@ Thumbs.db
 .env.local
 *.env
 .secrets
+
+# Binários compilados localmente
+/rise-mode-lcd
+/rise-mode-lcd-debug
+rpmbuild/

@@ -1,5 +1,5 @@
 Name:           rise-mode-lcd
-Version:        0.1.1
+Version:        0.2.8
 Release:        1%{?dist}
 Summary:        CPU temperature on Rise Mode Aura Ice 7-segment display
 License:        MIT
@@ -29,7 +29,7 @@ mkdir -p %{buildroot}%{_bindir}
 mkdir -p %{buildroot}%{_unitdir}
 mkdir -p %{buildroot}%{_udevrulesdir}
 
-install -m 0755 %{Source0} %{buildroot}%{_bindir}/rise-mode-lcd-x86_64
+install -m 0755 %{SOURCE0} %{buildroot}%{_bindir}/rise-mode-lcd-x86_64
 
 install -m 0644 -D %{SOURCE1} %{buildroot}%{_unitdir}/rise-mode-lcd.service
 
