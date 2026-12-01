@@ -262,17 +262,6 @@ static int read_cpu_temp(float *out)
     if(best>=0){*out=best;return 0;} return -1;
 }
 
-/* ---------- Boot animation ---------- */
-static void boot_anim(int fd, int sz, int id, int mode)
-{
-    /* 30ms/passo: abaixo disso o painel não acompanha o latch e pisca */
-    for(int i=0;i<=99;i++){send_temp(fd,sz,id,i,mode);usleep(30000);}
-    usleep(200000);
-    for(int i=99;i>=0;i--){send_temp(fd,sz,id,i,mode);usleep(20000);}
-    usleep(150000);
-    for(int k=0;k<3;k++){send_temp(fd,sz,id,0,mode);usleep(120000);send_temp(fd,sz,id,88,mode);usleep(120000);}
-}
-
 /* ---------- Blink patterns ----------
    O fundo do display é LED espelhado: enviar 0 não apaga (mostra 00, 12
    segmentos acesos ~ 88). Então os erros alternam 88<->11 (contraste
@@ -356,8 +345,6 @@ int main(int argc,char **argv)
         int r=send_temp(fd,sz,hd.out_id,temp,report_mode); if(r)log_msg("write failed"); else{mark_test();printf("%s: %d C\n",dev,temp);}
         close(fd); return r;
     }
-
-    if(dev[0]){fd=open_hidraw(dev); if(fd>=0)boot_anim(fd,sz,hd.out_id,report_mode); else fd=-1;}
 
     for(;;){
         if(g_shutdown) break;
