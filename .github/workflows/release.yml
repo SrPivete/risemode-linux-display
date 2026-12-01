@@ -20,6 +20,11 @@ jobs:
           tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/zig-x86_64-linux-0.17.1" >> "$GITHUB_PATH"
 
+      - name: Instalar ferramentas de pacote
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq dpkg-dev rpm
+
       - name: Compilar binários estáticos
         run: |
           zig cc -target x86_64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -static -s \
@@ -32,7 +37,7 @@ jobs:
         run: |
           echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
 
-      - name: Tentar construir pacote .deb (opcional)
+      - name: Construir pacote .deb (opcional)
         run: |
           set +e
           chmod 755 packaging/deb/DEBIAN/postinst packaging/deb/DEBIAN/prerm packaging/deb/DEBIAN/postrm 2>/dev/null || true
@@ -41,7 +46,7 @@ jobs:
           dpkg-deb --build packaging/deb "rise-mode-lcd_${VERSION}-1_amd64.deb" 2>/dev/null || echo "deb build falhou (não crítico)"
           ls -la *.deb 2>/dev/null || true
 
-      - name: Tentar construir pacote .rpm (opcional)
+      - name: Construir pacote .rpm (opcional)
         run: |
           set +e
           mkdir -p rpmbuild/{SOURCES,SPECS,BUILD,RPMS/x86_64,SRPMS}
