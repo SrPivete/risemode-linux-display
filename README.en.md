@@ -18,9 +18,9 @@ This project was born from **reverse engineering** of the official Windows softw
 - **HID protocol**: sends the descriptor report (11 bytes on this unit, byte 1 = temperature); `--report 24`/`both` to diagnose variants — device `0xAA88:0x8666` (0-99 °C)
 - **Zero runtime dependencies**: static C11 binary (musl), no GTK, no tray
 - **Two installation modes**: user (`~/.local/bin` + systemd user) and system (`/usr/bin` + systemd system)
-- **Visual alerts**: `--threshold 80` blinks past the limit; `--heartbeat` blinks 1 Hz as a watchdog
-- **Boot animation**: speedometer 00→99→00 on start
-- **Display errors**: blinks `88` in patterns E1 (missing sensor), E2 (missing USB) and E3 (invalid temperature)
+- **Visual alerts**: `--threshold 80` blinks at 2 Hz past the limit; `--heartbeat` blinks 1 Hz as a watchdog
+- **Boot animation**: speedometer 00→99→00 on start (30 ms/step, no flicker)
+- **Display errors**: alternates `88↔11` (max contrast on the mirrored background) rate-coded — **E1** slow (missing sensor), **E2** fast (missing USB), **E3** medium (invalid temperature)
 - **1-command installation**, with fallback that compiles the source if the release doesn't exist
 
 ## 🚀 Installation
@@ -62,7 +62,7 @@ The menu allows installing, updating, uninstalling, diagnosing, testing the temp
 #### Debian/Ubuntu (.deb)
 
 ```bash
-curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.2.11/rise-mode-lcd_0.2.11-1_amd64.deb -o rise-mode-lcd.deb
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.2.12/rise-mode-lcd_0.2.12-1_amd64.deb -o rise-mode-lcd.deb
 sudo dpkg -i rise-mode-lcd.deb
 sudo apt-get install -f   # if a dependency is missing
 ```
@@ -70,7 +70,7 @@ sudo apt-get install -f   # if a dependency is missing
 #### Fedora/RHEL (.rpm)
 
 ```bash
-curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.2.11/rise-mode-lcd-0.2.11-1.x86_64.rpm -o rise-mode-lcd.rpm
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.2.12/rise-mode-lcd-0.2.12-1.x86_64.rpm -o rise-mode-lcd.rpm
 sudo dnf install -y rise-mode-lcd.rpm
 ```
 
@@ -153,7 +153,7 @@ Checks: installed binary, USB device `AA88:8666`, `/dev/hidraw*` interface and p
 | `device not found` | Close the Rise Mode app on Windows before VM passthrough. Check `lsusb` and `ls /dev/hidraw*` |
 | `Permission denied` | Run the installer and log out/in to apply the udev rule; for an immediate test, use `sudo ... --once` |
 | `no CPU temperature sensor found` | `sudo modprobe coretemp` (Intel) or `sudo modprobe k10temp` (AMD). On a VM use `--temp` only to test the display |
-| Display stuck at 0 | The daemon overwrites every 1s. `--once` pauses the daemon for 5s; if it still sticks, stop the service. On a VM without a sensor, the daemon blinks `88` on purpose (E1) |
+| Display blinks 88↔11 slowly | No CPU sensor (VM) — the daemon blinks E1 on purpose. `--once` pauses the daemon for 5s; stop the service for fixed-value tests |
 | `--probe` shows `out=11` | It is the HID descriptor size of this unit and the default send mode (`auto` falls back to 24 if the kernel refuses) |
 | Display doesn't change | Run `--probe`; if there are two hidraw nodes, force with `--device`. Test `--report 11`, `24` and `both` with the daemon stopped |
 | OpenRGB conflict | Close OpenRGB or configure it to ignore the device |
