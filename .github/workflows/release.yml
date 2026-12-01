@@ -23,7 +23,7 @@ jobs:
       - name: Instalar ferramentas de pacote
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq dpkg-dev rpm
+          sudo apt-get install -y -qq dpkg-dev rpm rpm-build
 
       - name: Compilar binários estáticos
         run: |
