@@ -1,3 +1,13 @@
+## Rise Mode Linux Display 0.2.13
+
+Remoção da animação de boot / Boot animation removed.
+
+### 🛠 Correções / Fixes (0.2.13)
+
+- Animação de boot removida: o painel atualiza a ~1 Hz (cadência do daemon) e a animação atrasava o início e atrapalhava os testes — agora entra direto na temperatura / Boot animation removed: the panel refreshes at ~1 Hz (daemon cadence) and the animation delayed startup and got in the way of tests — it now shows the temperature right away
+
+---
+
 ## Rise Mode Linux Display 0.2.12
 
 Display mais legível: animação sem flicker e códigos de erro legíveis no fundo LED espelhado.

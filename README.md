@@ -19,7 +19,6 @@ Este projeto nasceu da **engenharia reversa** do software oficial Windows ("Rise
 - **Zero dependências em runtime**: binário C11 estático (musl), sem GTK, sem tray
 - **Dois modos de instalação**: user (`~/.local/bin` + systemd user) e system (`/usr/bin` + systemd system)
 - **Alertas visuais**: `--threshold 80` pisca 2 Hz ao passar do limite; `--heartbeat` pisca 1 Hz como watchdog
-- **Animação de boot**: velocímetro 00→99→00 ao iniciar (30 ms/passo, sem flicker)
 - **Erros no display**: alterna `88↔11` (contraste máximo no fundo espelhado) codificado pelo ritmo — **E1** lento (sensor ausente), **E2** rápido (USB ausente), **E3** médio (temperatura inválida)
 - **Instalação em 1 comando**, com fallback que compila o código-fonte se a release não existir
 
@@ -62,7 +61,7 @@ O menu permite instalar, atualizar, desinstalar, diagnosticar, testar a temperat
 #### Debian/Ubuntu (.deb)
 
 ```bash
-curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.2.12/rise-mode-lcd_0.2.12-1_amd64.deb -o rise-mode-lcd.deb
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.2.13/rise-mode-lcd_0.2.13-1_amd64.deb -o rise-mode-lcd.deb
 sudo dpkg -i rise-mode-lcd.deb
 sudo apt-get install -f   # se faltar dependência
 ```
@@ -70,7 +69,7 @@ sudo apt-get install -f   # se faltar dependência
 #### Fedora/RHEL (.rpm)
 
 ```bash
-curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.2.12/rise-mode-lcd-0.2.12-1.x86_64.rpm -o rise-mode-lcd.rpm
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.2.13/rise-mode-lcd-0.2.13-1.x86_64.rpm -o rise-mode-lcd.rpm
 sudo dnf install -y rise-mode-lcd.rpm
 ```
 
