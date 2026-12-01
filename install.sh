@@ -10,9 +10,8 @@ set -uo pipefail
 VERSION="0.1.0"
 REPO="SrPivete/risemode-linux-display"
 BIN="rise-mode-lcd-x86_64"
-SHA256_EXPECTED="67ccb1f502a80fd9716d0b3047f430a4dd4a7cb8111e996b9ff064649c8ba524"
+SHA256_EXPECTED="d9743fa2bb92747b5ea3a0a2bf8b993cc2453695aa597f908ed4334934deac85"
 
-# Modo de instalação: user (padrão) ou system (--system)
 INSTALL_MODE="user"
 
 set_paths() {

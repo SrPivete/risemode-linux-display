@@ -1,0 +1,12 @@
+[Unit]
+Description=Rise Mode Aura Ice LCD CPU Temperature
+Documentation=https://github.com/SrPivete/risemode-linux-display
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/rise-mode-lcd-x86_64
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

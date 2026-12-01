@@ -62,37 +62,6 @@ static long read_long(const char *path, long def)
     return (e == b || errno) ? def : v;
 }
 
-static int write_file(const char *path, const char *s)
-{
-    int fd = open(path, O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0644);
-    if (fd < 0) return -1;
-    size_t n = strlen(s), o = 0;
-    while (o < n) { ssize_t w = write(fd, s+o, n-o); if (w<=0) {close(fd);return -1;} o+=w; }
-    close(fd); return 0;
-}
-
-static int mkdir_p(const char *p)
-{
-    char t[PATH_MAX]; char *q;
-    if (snprintf(t,sizeof t,"%s",p) >= (int)sizeof t) return -1;
-    for (q=t+1;*q;q++) if(*q=='/'){*q=0;if(mkdir(t,0755)&&errno!=EEXIST)return -1;*q='/';}
-    return mkdir(t,0755)&&errno!=EEXIST?-1:0;
-}
-
-static int same_file(const char *a, const char *b)
-{
-    struct stat sa,sb; return stat(a,&sa)==0&&stat(b,&sb)==0&&sa.st_dev==sb.st_dev&&sa.st_ino==sb.st_ino;
-}
-
-static int copy_file(const char *s, const char *d, mode_t m)
-{
-    int in=open(s,O_RDONLY|O_CLOEXEC); if(in<0)return -1;
-    int out=open(d,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,m); if(out<0){close(in);return -1;}
-    char buf[65536]; ssize_t r;
-    while((r=read(in,buf,sizeof buf))>0){ssize_t o=0;while(o<r){ssize_t w=write(out,buf+o,r-o);if(w<=0){close(in);close(out);return -1;}o+=w;}}
-    close(in); close(out); return r<0?-1:chmod(d,m);
-}
-
 /* ---------- HID report descriptor parser ---------- */
 static void parse_hid_desc(const uint8_t *d, size_t n, struct hid_desc *r)
 {
@@ -304,34 +273,7 @@ static int blink_err(int code)
     else{ return (step++%12<1||(step%12>2&&step%12<3)||(step%12>4&&step%12<5))?on:0; }
 }
 
-/* ---------- Install / Uninstall (via --install/--uninstall flags) ---------- */
-static int do_install(int rm)
-{
-    const char *h=getenv("HOME");
-    char bin[PATH_MAX], aut[PATH_MAX], dir[PATH_MAX], target[PATH_MAX];
-    if(!h)return log_msg("HOME not set"),1;
-    snprintf(bin,sizeof bin,"%s/.local/bin/rise-mode-lcd-x86_64",h);
-    snprintf(aut,sizeof aut,"%s/.config/autostart/rise-mode-lcd.desktop",h);
-    if(rm){
-        char cmd[PATH_MAX*2+64]; snprintf(cmd,sizeof cmd,"rm -f '%s' '%s'",aut,bin);
-        system(cmd);
-        if(geteuid()==0)system("rm -f /etc/udev/rules.d/99-rise-mode-lcd.rules && udevadm control --reload");
-        else system("pkexec sh -c 'rm -f /etc/udev/rules.d/99-rise-mode-lcd.rules && udevadm control --reload'");
-        return log_msg("uninstalled"),0;
-    }
-    snprintf(dir,sizeof dir,"%s/.local/bin",h); if(mkdir_p(dir))return log_msg("mkdir %s: %s",dir,strerror(errno)),1;
-    {char self[PATH_MAX]; ssize_t n=readlink("/proc/self/exe",self,sizeof self-1); if(n<=0)return log_msg("self path"),1; self[n]=0; snprintf(target,sizeof target,"%s",bin); if(!same_file(self,target)&&copy_file(self,target,0755)<0)return log_msg("copy %s: %s",target,strerror(errno)),1;}
-    { char tmp[]="/tmp/rise-mode-lcd-XXXXXX", in[512], cm[1024]; int fd=mkstemp(tmp); if(fd<0)return log_msg("mkstemp"),1;
-        dprintf(fd,"SUBSYSTEM==\"hidraw\", ATTRS{idVendor}==\"aa88\", ATTRS{idProduct}==\"8666\", TAG+=\"uaccess\"\n"); close(fd);
-        snprintf(in,sizeof in,"install -m644 %s /etc/udev/rules.d/99-rise-mode-lcd.rules && udevadm control --reload && udevadm trigger --subsystem-match=hidraw",tmp);
-        snprintf(cm,sizeof cm,geteuid()==0?"%s":"pkexec sh -c '%s'",in); if(system(cm))log_msg("udev rule failed, run manually: sudo install -m644 %s /etc/udev/rules.d/99-rise-mode-lcd.rules",tmp); unlink(tmp);}
-    snprintf(dir,sizeof dir,"%s/.config/autostart",h); if(mkdir_p(dir))return log_msg("mkdir %s: %s",dir,strerror(errno)),1;
-    { char exec[PATH_MAX+16]; snprintf(exec,sizeof exec,"%s",target);
-        char c[PATH_MAX+512]; snprintf(c,sizeof c,"[Desktop Entry]\nType=Application\nName=Rise Mode LCD\nExec=%s\nIcon=utilities-system-monitor\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",exec);
-        if(write_file(aut,c)<0)return log_msg("write %s: %s",aut,strerror(errno)),1;}
-    log_msg("installed: udev + autostart -> %s",target); return 0;
-}
-
+/* ---------- Probe ---------- */
 static void do_probe(int report_mode)
 {
     puts("== hwmon =="); DIR *d=opendir("/sys/class/hwmon");
@@ -356,19 +298,17 @@ static void do_probe(int report_mode)
 
 /* ---------- Main ---------- */
 static void usage(const char *a)
-{ fprintf(stderr,"Usage: %s [opts]\n  --once          one shot\n  --probe         list sensors/hidraw\n  --temp N        fixed temp (0-99)\n  --threshold N   blink if >= N°C\n  --heartbeat     blink 1Hz (watchdog)\n  --interval MS   update ms (default %d)\n  --device PATH   force hidraw\n  --report MODE   auto|11|24|both (default auto)\n  --install       install udev+autostart\n  --uninstall     remove\n  -h,--help       this\n",a,INTERVAL_MS); }
+{ fprintf(stderr,"Usage: %s [opts]\n  --once          one shot\n  --probe         list sensors/hidraw\n  --temp N        fixed temp (0-99)\n  --threshold N   blink if >= N°C\n  --heartbeat     blink 1Hz (watchdog)\n  --interval MS   update ms (default %d)\n  --device PATH   force hidraw\n  --report MODE   auto|11|24|both (default auto)\n  -h,--help       this\n",a,INTERVAL_MS); }
 
 int main(int argc,char **argv)
 {
     signal(SIGTERM, sig_handler);
     signal(SIGINT, sig_handler);
 
-    int once=0,probe=0,inst=0,uninst=0,interval=INTERVAL_MS,forced_temp=-1,threshold=-1,heartbeat=0,report_mode=REPORT_AUTO; const char *forced_dev=NULL;
+    int once=0,probe=0,interval=INTERVAL_MS,forced_temp=-1,threshold=-1,heartbeat=0,report_mode=REPORT_AUTO; const char *forced_dev=NULL;
     for(int i=1;i<argc;i++){
         if(!strcmp(argv[i],"--once"))once=1;
         else if(!strcmp(argv[i],"--probe"))probe=1;
-        else if(!strcmp(argv[i],"--install"))inst=1;
-        else if(!strcmp(argv[i],"--uninstall"))uninst=1;
         else if(!strcmp(argv[i],"--temp")&&i+1<argc){forced_temp=atoi(argv[++i]); if(forced_temp<0)forced_temp=0; if(forced_temp>99)forced_temp=99;}
         else if(!strcmp(argv[i],"--threshold")&&i+1<argc){threshold=atoi(argv[++i]);}
         else if(!strcmp(argv[i],"--heartbeat"))heartbeat=1;
@@ -378,7 +318,7 @@ int main(int argc,char **argv)
         else if(!strcmp(argv[i],"-h")||!strcmp(argv[i],"--help")){usage(argv[0]);return 0;}
         else{usage(argv[0]);return 2;}
     }
-    if(inst)return do_install(0); if(uninst)return do_install(1); if(probe){do_probe(report_mode);return 0;}
+    if(probe){do_probe(report_mode);return 0;}
 
     char dev[PATH_MAX]; struct hid_desc hd; find_hidraw(forced_dev,dev,sizeof dev,&hd);
     int sz=hd.out_len?hd.out_len:REPORT_SIZE, fd=-1, err=0, blink=0; time_t last_blink=0;
