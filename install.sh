@@ -3,23 +3,40 @@
 #
 # Auto:      curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | bash
 # Menu:      git clone https://github.com/SrPivete/risemode-linux-display && cd risemode-linux-display && ./install.sh
-# Comandos:  ./install.sh {install|update|uninstall|doctor|enable|disable|status|test}
+# Comandos:  ./install.sh {install|update|uninstall|doctor|enable|disable|status|test} [--system]
 
 set -uo pipefail
 
 VERSION="1.0.1"
 REPO="SrPivete/risemode-linux-display"
 BIN="rise-mode-lcd-x86_64"
-BIN_DIR="$HOME/.local/bin"
-BIN_PATH="$BIN_DIR/$BIN"
-SERVICE_NAME="rise-mode-lcd.service"
-SERVICE_DIR="$HOME/.config/systemd/user"
-SERVICE_PATH="$SERVICE_DIR/$SERVICE_NAME"
-AUTOSTART_DIR="$HOME/.config/autostart"
-AUTOSTART_PATH="$AUTOSTART_DIR/rise-mode-lcd.desktop"
-UDEV_RULE="/etc/udev/rules.d/99-rise-mode-lcd.rules"
-RAW_URL="https://raw.githubusercontent.com/$REPO/main"
-RELEASE_URL="https://github.com/$REPO/releases/latest/download"
+
+# Modo de instalação: user (padrão) ou system (--system)
+INSTALL_MODE="user"
+
+# Configurações por modo
+set_paths() {
+    if [[ "$INSTALL_MODE" == "system" ]]; then
+        BIN_DIR="/usr/bin"
+        SERVICE_DIR="/etc/systemd/system"
+        SERVICE_NAME="rise-mode-lcd.service"
+        AUTOSTART_DIR=""  # não usa autostart no modo system
+    else
+        BIN_DIR="$HOME/.local/bin"
+        SERVICE_DIR="$HOME/.config/systemd/user"
+        SERVICE_NAME="rise-mode-lcd.service"
+        AUTOSTART_DIR="$HOME/.config/autostart"
+    fi
+    BIN_PATH="$BIN_DIR/$BIN"
+    SERVICE_PATH="$SERVICE_DIR/$SERVICE_NAME"
+    AUTOSTART_PATH="$AUTOSTART_DIR/rise-mode-lcd.desktop"
+    UDEV_RULE="/etc/udev/rules.d/99-rise-mode-lcd.rules"
+    RAW_URL="https://raw.githubusercontent.com/$REPO/main"
+    RELEASE_URL="https://github.com/$REPO/releases/latest/download"
+}
+
+# Inicializa paths
+set_paths
 
 if [[ -t 1 ]]; then
     C_OK=$'\033[1;32m'; C_WARN=$'\033[1;33m'; C_ERR=$'\033[1;31m'; C_OFF=$'\033[0m'
@@ -37,7 +54,8 @@ Rise Mode Linux Display v$VERSION
 
 Uso:
   install.sh                Menu interativo (terminal)
-  install.sh install        Instala binário + udev + serviço
+  install.sh install        Instala binário + udev + serviço (user)
+  install.sh install --system  Instala em /usr/bin + systemd system service
   install.sh update         Atualiza o binário e reinicia o serviço
   install.sh uninstall      Remove tudo
   install.sh doctor         Diagnóstico completo
@@ -46,7 +64,7 @@ Uso:
   install.sh status         Mostra o estado atual
   install.sh test [N]       Envia uma temperatura fixa (0-99, padrão 42)
 
-Sem terminal (curl | bash): instala automaticamente.
+Sem terminal (curl | bash): instala automaticamente (modo user).
 Repositório: https://github.com/$REPO
 EOF
 }
@@ -223,6 +241,12 @@ install_udev() {
 
 write_service() {
     mkdir -p "$SERVICE_DIR"
+    local wanted="default.target"
+    local systemctl_cmd="systemctl --user"
+    if [[ "$INSTALL_MODE" == "system" ]]; then
+        wanted="multi-user.target"
+        systemctl_cmd="systemctl"
+    fi
     cat > "$SERVICE_PATH" <<EOF
 [Unit]
 Description=Rise Mode Aura Ice LCD CPU Temperature
@@ -235,7 +259,7 @@ Restart=always
 RestartSec=2
 
 [Install]
-WantedBy=default.target
+WantedBy=$wanted
 EOF
 }
 
@@ -255,27 +279,41 @@ EOF
 
 install_service() {
     if ! have_systemd; then
+        if [[ "$INSTALL_MODE" == "system" ]]; then
+            err "systemd não disponível; não é possível instalar serviço system-wide."
+            return 1
+        fi
         warn "systemd de usuário indisponível; usando autostart .desktop."
         install_autostart
         return 0
     fi
     write_service
     rm -f "$AUTOSTART_PATH"   # evita dois processos disputando o display
-    systemctl --user daemon-reload || return 1
-    systemctl --user enable "$SERVICE_NAME" || warn "Não foi possível habilitar no boot."
-    if systemctl --user restart "$SERVICE_NAME"; then
+    local systemctl_cmd="systemctl --user"
+    if [[ "$INSTALL_MODE" == "system" ]]; then
+        systemctl_cmd="systemctl"
+    fi
+    $systemctl_cmd daemon-reload || return 1
+    $systemctl_cmd enable "$SERVICE_NAME" || warn "Não foi possível habilitar no boot."
+    if $systemctl_cmd restart "$SERVICE_NAME"; then
         log "Serviço systemd ativo."
     else
-        warn "Não foi possível iniciar agora; rode: systemctl --user restart $SERVICE_NAME"
+        warn "Não foi possível iniciar agora; rode: $systemctl_cmd restart $SERVICE_NAME"
     fi
 }
 
 disable_service() {
     if have_systemd; then
-        systemctl --user disable --now "$SERVICE_NAME" 2>/dev/null || true
-        systemctl --user daemon-reload 2>/dev/null || true
+        local systemctl_cmd="systemctl --user"
+        if [[ "$INSTALL_MODE" == "system" ]]; then
+            systemctl_cmd="systemctl"
+        fi
+        $systemctl_cmd disable --now "$SERVICE_NAME" 2>/dev/null || true
+        $systemctl_cmd daemon-reload 2>/dev/null || true
     fi
-    rm -f "$AUTOSTART_PATH"
+    if [[ "$INSTALL_MODE" == "user" ]]; then
+        rm -f "$AUTOSTART_PATH"
+    fi
 }
 
 # ============================================================
@@ -287,12 +325,14 @@ do_install() {
     install_binary || { err "Instalação do binário falhou."; return 1; }
     install_udev || warn "Regra udev não instalada; o display pode exigir sudo."
     install_service || warn "Serviço não configurado; rode ./install.sh doctor."
-    case ":$PATH:" in
-        *":$BIN_DIR:"*) ;;
-        *) warn "Adicione $BIN_DIR ao PATH para rodar '$BIN' direto." ;;
-    esac
+    if [[ "$INSTALL_MODE" == "user" ]]; then
+        case ":$PATH:" in
+            *":$BIN_DIR:"*) ;;
+            *) warn "Adicione $BIN_DIR ao PATH para rodar '$BIN' direto." ;;
+        esac
+    fi
     echo
-    log "Instalação concluída."
+    log "Instalação concluída (modo: $INSTALL_MODE)."
     echo "  Testar:   $BIN_PATH --temp 42 --once"
     echo "  Sensores: $BIN_PATH --probe"
     echo "  Status:   ./install.sh status"
@@ -300,8 +340,14 @@ do_install() {
 
 do_update() {
     install_binary || { err "Atualização falhou."; return 1; }
-    if have_systemd && systemctl --user is-active --quiet "$SERVICE_NAME"; then
-        systemctl --user restart "$SERVICE_NAME" && log "Serviço reiniciado."
+    if have_systemd; then
+        local systemctl_cmd="systemctl --user"
+        if [[ "$INSTALL_MODE" == "system" ]]; then
+            systemctl_cmd="systemctl"
+        fi
+        if $systemctl_cmd is-active --quiet "$SERVICE_NAME"; then
+            $systemctl_cmd restart "$SERVICE_NAME" && log "Serviço reiniciado."
+        fi
     fi
     log "Atualização concluída."
 }
@@ -313,8 +359,10 @@ do_uninstall() {
           "$BIN_PATH" \
           "$BIN_DIR/rise-mode-lcd-x86_64-debug" \
           "$BIN_DIR/rise-mode-lcd" \
-          "$BIN_DIR/rise-mode-lcd.AppImage" \
-          "$AUTOSTART_PATH"
+          "$BIN_DIR/rise-mode-lcd.AppImage"
+    if [[ "$INSTALL_MODE" == "user" ]]; then
+        rm -f "$AUTOSTART_PATH"
+    fi
     if [[ -f "$UDEV_RULE" ]]; then
         as_root rm -f "$UDEV_RULE" || true
         if command -v udevadm >/dev/null 2>&1; then
@@ -332,6 +380,7 @@ do_uninstall() {
 do_doctor() {
     echo "=== Diagnóstico Rise Mode Linux Display ==="
     echo
+    echo "Modo: $INSTALL_MODE"
 
     echo "[1] Binário"
     if [[ -x "$BIN_PATH" ]]; then
@@ -339,7 +388,7 @@ do_doctor() {
     else
         echo "    --  não instalado ($BIN_PATH)"
         echo
-        echo "Rode: ./install.sh install"
+        echo "Rode: ./install.sh install${INSTALL_MODE:+, --system}"
         return 1
     fi
     echo
@@ -361,7 +410,11 @@ do_doctor() {
     echo "[4] Instalação"
     [[ -f "$UDEV_RULE" ]] && echo "    OK  regra udev" || echo "    --  regra udev ausente"
     if have_systemd; then
-        systemctl --user is-active --quiet "$SERVICE_NAME" \
+        local systemctl_cmd="systemctl --user"
+        if [[ "$INSTALL_MODE" == "system" ]]; then
+            systemctl_cmd="systemctl"
+        fi
+        $systemctl_cmd is-active --quiet "$SERVICE_NAME" \
             && echo "    OK  serviço ativo" || echo "    --  serviço parado"
     else
         [[ -f "$AUTOSTART_PATH" ]] && echo "    OK  autostart .desktop" || echo "    --  sem systemd/autostart"
@@ -379,10 +432,15 @@ do_doctor() {
 
 do_status() {
     echo "=== Rise Mode Linux Display v$VERSION ==="
+    echo "Modo: $INSTALL_MODE"
     [[ -x "$BIN_PATH" ]] && echo "Binário : $BIN_PATH" || echo "Binário : não instalado"
     [[ -f "$UDEV_RULE" ]] && echo "Udev    : instalada" || echo "Udev    : ausente"
     if have_systemd; then
-        echo "Serviço : $(systemctl --user is-active "$SERVICE_NAME" 2>/dev/null || echo inactive) / $(systemctl --user is-enabled "$SERVICE_NAME" 2>/dev/null || echo disabled)"
+        local systemctl_cmd="systemctl --user"
+        if [[ "$INSTALL_MODE" == "system" ]]; then
+            systemctl_cmd="systemctl"
+        fi
+        echo "Serviço : $($systemctl_cmd is-active "$SERVICE_NAME" 2>/dev/null || echo inactive) / $($systemctl_cmd is-enabled "$SERVICE_NAME" 2>/dev/null || echo disabled)"
     else
         [[ -f "$AUTOSTART_PATH" ]] && echo "Autostart: ativo" || echo "Autostart: inativo"
     fi
@@ -403,7 +461,7 @@ do_test() {
     fi
     t=$((10#$t))
     if [[ ! -x "$BIN_PATH" ]]; then
-        err "Binário não instalado. Rode: ./install.sh install"
+        err "Binário não instalado. Rode: ./install.sh install${INSTALL_MODE:+, --system}"
         return 1
     fi
     if "$BIN_PATH" --temp "$t" --once; then
@@ -414,7 +472,7 @@ do_test() {
 }
 
 do_enable() {
-    [[ -x "$BIN_PATH" ]] || { err "Instale primeiro: ./install.sh install"; return 1; }
+    [[ -x "$BIN_PATH" ]] || { err "Instale primeiro: ./install.sh install${INSTALL_MODE:+, --system}"; return 1; }
     install_service || return 1
     log "Auto-start habilitado."
 }
@@ -473,6 +531,15 @@ main_menu() {
 # ENTRADA
 # ============================================================
 
+# Processa --system antes do resto
+for arg in "$@"; do
+    if [[ "$arg" == "--system" ]]; then
+        INSTALL_MODE="system"
+        set_paths
+        break
+    fi
+done
+
 ACTION="${1:-}"
 case "$ACTION" in
     "")
@@ -481,6 +548,7 @@ case "$ACTION" in
     --auto|auto|install) ACTION="install" ;;  # pipe: nunca abre menu
     -h|--help|help) usage; exit 0 ;;
     --interactive|interactive|menu) ACTION="menu" ;;
+    --system) ACTION="install" ;;  # install --system
     update|uninstall|remove|doctor|enable|disable|status|test) ;;
     *) err "Opção desconhecida: $ACTION"; usage; exit 2 ;;
 esac
