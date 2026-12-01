@@ -21,7 +21,7 @@ Daemon Linux para mostrar a temperatura da CPU no display 7-segmentos do water c
 - **Alertas visuais**: `--threshold 80` pisca quando a CPU passa do limite; `--heartbeat` pisca 1 Hz como watchdog.
 - **Animação de boot**: velocímetro 00→99→00 ao iniciar.
 - **Erros visuais**: display pisca `88` em padrões E1/E2/E3 (sensor ausente, USB ausente, temperatura inválida).
-- **Instalação em 1 comando**, com fallback que compila o código-fonte se a release ainda não existir.
+- **Instalação em 1 comando**, com instalação automática do compilador e fallback que compila o código-fonte se a release ainda não existir.
 
 ---
 
@@ -95,7 +95,7 @@ chmod +x ~/.local/bin/rise-mode-lcd-x86_64
 
 ---
 
-## 📦 Release v1.0.0
+## 📦 Release v1.0.1
 
 | Asset | Descrição |
 |-------|-----------|

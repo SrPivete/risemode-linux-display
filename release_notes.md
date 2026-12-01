@@ -1,4 +1,4 @@
-## Rise Mode Linux Display v1.0.0
+## Rise Mode Linux Display v1.0.1
 
 Daemon Linux para mostrar temperatura da CPU no display 7-segmentos do water cooler **Rise Mode Aura Ice / Husky** via USB HID (VID:AA88 PID:8666).
 
@@ -27,6 +27,13 @@ O instalador usa o binário da release; se o asset não existir, compila `src/ma
 Para o menu interativo: baixe o `install.sh` e rode `bash install.sh`.
 
 > **Teste manual:** o `--once` pausa o daemon por 5s; para garantir, pare antes (`systemctl --user stop rise-mode-lcd`). Se o display não mudar, teste `--report 11`, `--report 24` e `--report both`. Em VM sem `coretemp`/`k10temp`, o daemon pisca `88` (E1); use bare metal para a temperatura real.
+
+### 🛠 Correções (v1.0.1)
+- Corrige a leitura de temperatura que podia descartar núcleos após um label ausente (`errno` não zerado no `strtol`).
+- Prioriza o report de 11 bytes anunciado pelo descritor; `--report 24` e `--report both` testam a variante da engenharia reversa.
+- `--device hidrawN` (sem `/dev/`) agora é aceito.
+- Instalador mais enxuto: detecção por gerenciador de pacotes, `doctor` reutiliza o `--probe`, `enable` reutiliza o serviço systemd.
+- Workflow publica os três assets automaticamente a cada tag.
 
 ### 🛠 Dependências para Compilar
 Apenas um compilador C. O instalador baixa `build-essential`/`gcc` se precisar compilar.

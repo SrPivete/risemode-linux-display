@@ -7,7 +7,7 @@
 
 set -uo pipefail
 
-VERSION="1.0.0"
+VERSION="1.0.1"
 REPO="SrPivete/risemode-linux-display"
 BIN="rise-mode-lcd-x86_64"
 BIN_DIR="$HOME/.local/bin"
@@ -51,14 +51,6 @@ Repositório: https://github.com/$REPO
 EOF
 }
 
-detect_distro() {
-    local id="unknown"
-    if [[ -r /etc/os-release ]]; then
-        id=$(. /etc/os-release 2>/dev/null; printf '%s' "${ID:-unknown}")
-    fi
-    printf '%s' "$id"
-}
-
 as_root() {
     if [[ $EUID -eq 0 ]]; then
         "$@"
@@ -83,22 +75,15 @@ fetch() {
 }
 
 fetch_source() {
-    # A API entrega o conteúdo sem o cache do raw.githubusercontent.com.
-    if command -v curl >/dev/null 2>&1; then
-        if curl -fsSL --connect-timeout 15 \
-            -H "Accept: application/vnd.github.raw" \
-            "https://api.github.com/repos/$REPO/contents/src/main.c" -o "$1" 2>/dev/null \
-            && grep -q 'int main' "$1" 2>/dev/null; then
-            return 0
-        fi
-    elif command -v wget >/dev/null 2>&1; then
-        if wget -q --timeout=20 --header="Accept: application/vnd.github.raw" \
-            -O "$1" "https://api.github.com/repos/$REPO/contents/src/main.c" 2>/dev/null \
-            && grep -q 'int main' "$1" 2>/dev/null; then
-            return 0
-        fi
+    # O raw pode ficar em cache por alguns minutos; a API entrega o commit atual.
+    if fetch "$RAW_URL/src/main.c" "$1" 2>/dev/null && grep -q 'int main' "$1"; then
+        return 0
     fi
-    fetch "$RAW_URL/src/main.c" "$1"
+    command -v curl >/dev/null 2>&1 || return 1
+    curl -fsSL --connect-timeout 15 \
+        -H "Accept: application/vnd.github.raw" \
+        "https://api.github.com/repos/$REPO/contents/src/main.c" -o "$1" 2>/dev/null \
+        && grep -q 'int main' "$1"
 }
 
 is_elf() {
@@ -128,33 +113,20 @@ find_cc() {
 }
 
 install_build_deps() {
-    if find_cc >/dev/null 2>&1; then
-        return 0
+    find_cc >/dev/null 2>&1 && return 0
+    log "Instalando compilador C..."
+    if command -v apt-get >/dev/null 2>&1; then
+        as_root apt-get update -qq && as_root apt-get install -y -qq build-essential
+    elif command -v dnf >/dev/null 2>&1; then
+        as_root dnf install -y -q gcc glibc-devel
+    elif command -v pacman >/dev/null 2>&1; then
+        as_root pacman -Sy --noconfirm --needed gcc
+    elif command -v zypper >/dev/null 2>&1; then
+        as_root zypper install -y -q gcc glibc-devel
+    else
+        err "Instale o gcc manualmente (apt/dnf/pacman/zypper não encontrados)."
+        return 1
     fi
-    local distro
-    distro=$(detect_distro)
-    log "Instalando compilador C ($distro)..."
-    case "$distro" in
-        debian|ubuntu|linuxmint|pop|kali|elementary|zorin|mint|neon)
-            as_root apt-get update -qq && as_root apt-get install -y -qq build-essential
-            ;;
-        fedora|rhel|centos|rocky|almalinux|nobara)
-            as_root dnf install -y -q gcc glibc-devel
-            ;;
-        arch|manjaro|endeavouros|garuda|artix)
-            as_root pacman -Sy --noconfirm --needed gcc
-            ;;
-        opensuse*|suse|tumbleweed|sles)
-            as_root zypper install -y -q gcc glibc-devel
-            ;;
-        alpine)
-            as_root apk add --no-cache gcc musl-dev
-            ;;
-        *)
-            err "Distro não reconhecida ($distro). Instale o gcc manualmente."
-            return 1
-            ;;
-    esac
     find_cc >/dev/null 2>&1
 }
 
@@ -312,8 +284,8 @@ disable_service() {
 do_install() {
     log "=== Rise Mode Linux Display v$VERSION ==="
     install_binary || { err "Instalação do binário falhou."; return 1; }
-    install_udev
-    install_service
+    install_udev || warn "Regra udev não instalada; o display pode exigir sudo."
+    install_service || warn "Serviço não configurado; rode ./install.sh doctor."
     case ":$PATH:" in
         *":$BIN_DIR:"*) ;;
         *) warn "Adicione $BIN_DIR ao PATH para rodar '$BIN' direto." ;;
@@ -322,7 +294,7 @@ do_install() {
     log "Instalação concluída."
     echo "  Testar:   $BIN_PATH --temp 42 --once"
     echo "  Sensores: $BIN_PATH --probe"
-    echo "  Status:   $BIN_PATH (serviço em segundo plano)"
+    echo "  Status:   ./install.sh status"
 }
 
 do_update() {
@@ -356,32 +328,7 @@ do_uninstall() {
 # DIAGNÓSTICO
 # ============================================================
 
-find_hidraw_dev() {
-    local u
-    for u in /sys/class/hidraw/hidraw*/device/uevent; do
-        [[ -f "$u" ]] || continue
-        if grep -qiE 'HID_ID=.*aa88.*8666' "$u"; then
-            basename "$(dirname "$(dirname "$u")")"
-            return 0
-        fi
-    done
-    return 1
-}
-
-find_sensor_driver() {
-    local d n
-    for d in /sys/class/hwmon/hwmon*; do
-        [[ -r "$d/name" ]] || continue
-        n=$(cat "$d/name" 2>/dev/null)
-        case "$n" in
-            coretemp|k10temp|zenpower) printf '%s' "$n"; return 0 ;;
-        esac
-    done
-    return 1
-}
-
 do_doctor() {
-    local dev sensor
     echo "=== Diagnóstico Rise Mode Linux Display ==="
     echo
 
@@ -390,6 +337,9 @@ do_doctor() {
         echo "    OK  $BIN_PATH"
     else
         echo "    --  não instalado ($BIN_PATH)"
+        echo
+        echo "Rode: ./install.sh install"
+        return 1
     fi
     echo
 
@@ -403,38 +353,11 @@ do_doctor() {
     fi
     echo
 
-    echo "[3] Interface hidraw"
-    if dev=$(find_hidraw_dev); then
-        if [[ -r "/dev/$dev" ]]; then
-            echo "    OK  /dev/$dev (acessível)"
-        else
-            echo "    !!  /dev/$dev (sem permissão; refaça login após instalar a regra udev)"
-        fi
-    else
-        echo "    --  nenhuma interface aa88:8666"
-    fi
+    echo "[3] Sensores e interface hidraw"
+    "$BIN_PATH" --probe
     echo
 
-    echo "[4] Sensores da CPU"
-    if sensor=$(find_sensor_driver); then
-        echo "    OK  driver $sensor"
-        local d label val
-        for d in /sys/class/hwmon/hwmon*; do
-            [[ "$(cat "$d/name" 2>/dev/null)" == "$sensor" ]] || continue
-            for f in "$d"/temp*_input; do
-                [[ -f "$f" ]] || continue
-                label=$(cat "${f/_input/_label}" 2>/dev/null)
-                val=$(cat "$f" 2>/dev/null)
-                [[ -n "$val" ]] && printf '        %-12s %d C\n' "${label:-$(basename "$f")}" "$((val / 1000))"
-            done
-        done
-    else
-        echo "    --  coretemp/k10temp não encontrado"
-        echo "        Intel: sudo modprobe coretemp | AMD: sudo modprobe k10temp"
-    fi
-    echo
-
-    echo "[5] Instalação"
+    echo "[4] Instalação"
     [[ -f "$UDEV_RULE" ]] && echo "    OK  regra udev" || echo "    --  regra udev ausente"
     if have_systemd; then
         systemctl --user is-active --quiet "$SERVICE_NAME" \
@@ -444,15 +367,12 @@ do_doctor() {
     fi
     echo
 
-    echo "[6] Teste de envio (42 C)"
-    if [[ -x "$BIN_PATH" ]] && [[ -n "${dev:-}" ]]; then
-        if "$BIN_PATH" --temp 42 --once; then
-            echo "    OK"
-        else
-            echo "    !!  falha ao escrever; teste com: sudo $BIN_PATH --temp 42 --once"
-        fi
+    echo "[5] Teste de envio (42 C)"
+    if "$BIN_PATH" --temp 42 --once; then
+        echo "    OK"
     else
-        echo "    --  pulado (binário ou dispositivo ausente)"
+        echo "    !!  falha; após instalar a regra udev, saia e entre de novo na sessão"
+        echo "        ou teste com: sudo $BIN_PATH --temp 42 --once"
     fi
 }
 
@@ -465,11 +385,9 @@ do_status() {
     else
         [[ -f "$AUTOSTART_PATH" ]] && echo "Autostart: ativo" || echo "Autostart: inativo"
     fi
-    local dev sensor
-    dev=$(find_hidraw_dev 2>/dev/null) || dev=""
-    [[ -n "$dev" ]] && echo "Display : /dev/$dev" || echo "Display : não encontrado"
-    sensor=$(find_sensor_driver 2>/dev/null) || sensor=""
-    [[ -n "$sensor" ]] && echo "Sensor  : $sensor" || echo "Sensor  : não encontrado"
+    if [[ -x "$BIN_PATH" ]]; then
+        "$BIN_PATH" --probe 2>/dev/null | grep -E '=> CPU|match' | sed 's/^ */  /' || true
+    fi
 }
 
 do_test() {
@@ -495,19 +413,9 @@ do_test() {
 }
 
 do_enable() {
-    if [[ ! -x "$BIN_PATH" ]]; then
-        err "Instale primeiro: ./install.sh install"
-        return 1
-    fi
-    if have_systemd; then
-        write_service
-        rm -f "$AUTOSTART_PATH"
-        systemctl --user daemon-reload || return 1
-        systemctl --user enable "$SERVICE_NAME" || return 1
-        systemctl --user restart "$SERVICE_NAME" && log "Auto-start habilitado."
-    else
-        install_autostart
-    fi
+    [[ -x "$BIN_PATH" ]] || { err "Instale primeiro: ./install.sh install"; return 1; }
+    install_service || return 1
+    log "Auto-start habilitado."
 }
 
 do_disable() {

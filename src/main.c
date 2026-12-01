@@ -2,8 +2,9 @@
  * rise-mode-lcd — CPU temperature on Rise Mode Aura Ice 7-segment display
  * Linux only, static binary, zero deps.
  *
- * Protocol: USB HID 0xAA88:0x8666, output report 24 bytes
- *   byte[0]=0 (report ID), byte[1]=temp °C (0-99), rest=0
+ * Protocol: USB HID 0xAA88:0x8666. O descritor desta unidade anuncia um
+ * output report de 11 bytes; byte[1]=temp °C (0-99). O modo --report 24
+ * cobre a variante encontrada na engenharia reversa.
  */
 
 #define _GNU_SOURCE
@@ -51,8 +52,9 @@ static long read_long(const char *path, long def)
 {
     char b[64]; char *e;
     if (read_file(path, b, sizeof b) < 0) return def;
+    errno = 0;
     long v = strtol(b, &e, 10);
-    return (e==b || errno) ? def : v;
+    return (e == b || errno) ? def : v;
 }
 
 static int write_file(const char *path, const char *s)
@@ -121,8 +123,8 @@ static int get_hid_info(const char *sys, char *dev, size_t dn, struct hid_desc *
 static int find_hidraw(const char *forced, char *dev, size_t dn, struct hid_desc *hd)
 {
     memset(hd,0,sizeof*hd); dev[0]=0;
-    if(forced){ char sys[PATH_MAX],p[PATH_MAX]; const char *b=strrchr(forced,'/');
-        snprintf(dev,dn,"%s",forced); snprintf(sys,sizeof sys,"/sys/class/hidraw/%s",b?b+1:forced);
+    if(forced){ char sys[PATH_MAX],p[PATH_MAX]; const char *b=strrchr(forced,'/'); const char *name=b?b+1:forced;
+        snprintf(dev,dn,"/dev/%s",name); snprintf(sys,sizeof sys,"/sys/class/hidraw/%s",name);
         snprintf(p,sizeof p,"%s/device/report_descriptor",sys);
         int fd=open(p,O_RDONLY); if(fd>=0){uint8_t buf[4096]; ssize_t n=read(fd,buf,sizeof buf);close(fd);if(n>0)parse_hid_desc(buf,n,hd);}
         return 1;
