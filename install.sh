@@ -146,6 +146,7 @@ if [[ $INTERACTIVE -eq 0 ]]; then
     log "=== Concluído ==="
     echo "Use: ~/.local/bin/rise-mode-lcd-x86_64 --probe | --threshold 80 --heartbeat"
     exit 0
+fi
 
 # ===== SHARED FUNCTIONS (for auto mode) =====
 INSTALL_DIR="$HOME/.local/bin"
@@ -180,13 +181,13 @@ install_deps() {
     esac
 }
 install_udev() { need_root tee /etc/udev/rules.d/99-rise-mode-lcd.rules >/dev/null <<<'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="aa88", ATTRS{idProduct}=="8666", TAG+="uaccess"'; need_root udevadm control --reload; need_root udevadm trigger --subsystem-match=hidraw; log "Udev ok"; }
-install_systemd() { mkdir -p "$HOME/.config/systemd/user"; cat > "$HOME/.config/systemd/user/rise-mode-lcd.service" <<EOF
+install_systemd() { mkdir -p "$SERVICE_DIR"; cat > "${SERVICE_DIR}/rise-mode-lcd.service" <<EOF
 [Unit]
 Description=Rise Mode Aura Ice LCD CPU Temperature
 After=graphical-session.target
 [Service]
 Type=simple
-ExecStart=$HOME/.local/bin/rise-mode-lcd-x86_64 --tray
+ExecStart=${INSTALL_DIR}/${BIN} --tray
 Restart=always
 RestartSec=2
 Environment=DISPLAY=:0
@@ -194,11 +195,11 @@ Environment=DISPLAY=:0
 WantedBy=default.target
 EOF
     systemctl --user daemon-reload && systemctl --user enable --now rise-mode-lcd && log "Systemd ok"; }
-install_autostart() { mkdir -p "$HOME/.config/autostart"; cat > "$HOME/.config/autostart/rise-mode-lcd.desktop" <<EOF
+install_autostart() { mkdir -p "$AUTOSTART_DIR"; cat > "${AUTOSTART_DIR}/rise-mode-lcd.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Rise Mode LCD
-Exec=$HOME/.local/bin/rise-mode-lcd-x86_64 --tray
+Exec=${INSTALL_DIR}/${BIN} --tray
 Icon=utilities-system-monitor
 Terminal=false
 X-GNOME-Autostart-enabled=true
@@ -206,19 +207,25 @@ EOF
     log "Autostart ok"; }
 
 # ===== INTERACTIVE MODE (./install.sh) =====
-# Se chegou aqui, INTERACTIVE=1
-log() { echo -e "\033[1;32m[*] $*\033[0m"; }
-warn() { echo -e "\033[1;33m[!] $*\033[0m"; }
-err() { echo -e "\033[1;31m[✗] $*\033[0m" >&2; }
-need_root() { [[ $EUID -ne 0 ]] && sudo "$@" || "$@"; }
-detect_distro() { . /etc/os-release 2>/dev/null && echo "$ID" || echo "unknown"; }
-
 REPO="SrPivete/risemode-linux-display"
 BIN="rise-mode-lcd-x86_64"
 BIN_DEBUG="rise-mode-lcd-x86_64-debug"
 INSTALL_DIR="$HOME/.local/bin"
 SERVICE_DIR="$HOME/.config/systemd/user"
 AUTOSTART_DIR="$HOME/.config/autostart"
+GITHUB_RELEASES="https://github.com/SrPivete/risemode-linux-display/releases"
+
+log() { echo -e "\033[1;32m[*] $*\033[0m"; }
+warn() { echo -e "\033[1;33m[!] $*\033[0m"; }
+err() { echo -e "\033[1;31m[✗] $*\033[0m" >&2; }
+need_root() { [[ $EUID -ne 0 ]] && sudo "$@" || "$@"; }
+detect_distro() { . /etc/os-release 2>/dev/null && echo "$ID" || echo "unknown"; }
+
+INSTALL_DIR="$HOME/.local/bin"
+SERVICE_DIR="$HOME/.config/systemd/user"
+AUTOSTART_DIR="$HOME/.config/autostart"
+BIN="rise-mode-lcd-x86_64"
+BIN_DEBUG="rise-mode-lcd-x86_64-debug"
 GITHUB_RELEASES="https://github.com/SrPivete/risemode-linux-display/releases"
 
 download_binary() {
@@ -235,7 +242,7 @@ install_deps() {
         ubuntu|debian|linuxmint|pop) $SUDO apt-get update -qq && $SUDO apt-get install -y -qq build-essential pkg-config libayatana-appindicator3-dev libgtk-3-dev appimagetool libfuse2 ;;
         fedora|rhel|centos|rocky|almalinux) $SUDO dnf install -y -q gcc pkgconf-pkg-config libappindicator-gtk3-devel gtk3-devel appimagetool fuse-libs ;;
         arch|manjaro|endeavouros) $SUDO pacman -Sy --noconfirm --needed base-devel pkgconf libayatana-appindicator gtk3 appimagetool libfuse2 ;;
-        opensuse*) $SUDO zypper install -y -q gcc pkg-config libayatana-appindicator3-devel gtk3-devel appimagetool libfuse2 ;;
+        opensuse*) $SUDO zypper install -y -q gcc pkg-config libayatana-appindicator3-dev gtk3-devel appimagetool libfuse2 ;;
         *) warn "Distro não reconhecida" ;;
     esac
 }
