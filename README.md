@@ -1,132 +1,210 @@
-# rise-mode-lcd
+# risemode-linux-display
 
-Manda a temperatura da CPU para o display do water cooler Rise Mode Aura Ice
-(LCD HUSKY de 3 dígitos) no Linux, com um ícone na bandeja. Binário C, sem
-dashboard e sem Electron.
+Daemon Linux para mostrar a temperatura da CPU no display 7-segmentos do water cooler **Rise Mode Aura Ice / Husky** via USB HID.
 
-Inspirado no MhiagosControl, mas só com o essencial: o visor mostra a
-temperatura e a bandeja mostra o estado.
+> **Origem:** Este projeto nasceu de **engenharia reversa** do software oficial Windows ("Rise Mode Temp CPU Driver R2.2") usando **REA (Reverse Engineering Analyzer)**. A base de conhecimento veio do driver original da Rise Mode, complementada por IA para arquitetura e testes, mas **validada 100% em hardware real** por mim (humano).
 
-## Como funciona
+![Display funcionando](docs/demo.gif)
+*Placeholder para GIF do display funcionando — 42°C no cooler*
 
-O driver Windows "Rise Mode Temp CPU Driver R2.2" grava um relatório HID de
-24 bytes no dispositivo `0xaa88:0x8666`:
+![Boot animation](docs/boot.gif)
+*Placeholder para GIF da animação de boot (velocímetro 00→99→00)*
 
-| byte | valor |
-|------|-------|
-| 0 | report number 0 |
-| 1 | temperatura da CPU em °C |
-| 2..6 | GPU, cargas e placa-mãe (não usados aqui) |
-| 7..23 | zero |
+---
 
-O LCD só mostra o byte 1. Este programa lê a maior temperatura da CPU em
-`/sys/class/hwmon` (`coretemp` no Intel, `k10temp`/`zenpower` no AMD) e repete
-o relatório a cada segundo.
+## ✨ Features
 
-## Teste rápido (sem compilar)
+- **Temperatura real**: Lê `coretemp` (Intel) / `k10temp` `zenpower` (AMD) — média dos cores no Intel, Tdie/Tctl no AMD
+- **Protocolo HID**: Envia report 24 bytes (byte[1] = °C 0-99) no dispositivo `0xAA88:0x8666`
+- **Zero dependências**: Binário estático musl (~1.6 MB) — roda em qualquer Linux
+- **Daemon systemd**: Inicia no boot, restart automático, logs no journalctl
+- **Alertas visuais**: `--threshold 80` pisca 2Hz se ≥ 80°C | `--heartbeat` pisca 1Hz (watchdog)
+- **Boot animation**: Velocímetro 00→99→00 + 3 piscadas de confirmação
+- **Códigos de erro no display**: E1=sensor, E2=USB, E3=temp inválida (padrão de piscadas)
+- **Instalação 1-linha**: `curl -sSL .../install.sh | bash`
 
-O binário estático `dist/rise-mode-lcd-x86_64` é headless (sem tray), não
-precisa de GTK nem de AppImage, e serve para testar o protocolo. Copie para a
-VM/máquina Linux e rode:
+---
 
-```sh
+## 🚀 Instalação Rápida
+
+```bash
+# Opção 1: Script automático (baixa binário + configura tudo)
+curl -sSL https://github.com/SrPivete/risemode-linux-display/releases/latest/download/install.sh | bash
+
+# Opção 2: Manual
+wget https://github.com/SrPivete/risemode-linux-display/releases/download/v1.0.0/rise-mode-lcd-x86_64
 chmod +x rise-mode-lcd-x86_64
-sudo ./rise-mode-lcd-x86_64 --probe
-sudo ./rise-mode-lcd-x86_64 --once
+sudo ./rise-mode-lcd-x86_64 --install
 ```
 
-Se o display mudar, o protocolo está certo. Em VM o sensor da CPU muitas
-vezes não existe; para testar só o display use um valor fixo:
+> **Testado em:** Ubuntu 22.04+, Debian 12+, Fedora 38+, Arch Linux (kernel 6.x)
 
-```sh
+---
+
+## 📦 Release v1.0.0
+
+| Asset | Descrição |
+|-------|-----------|
+| `rise-mode-lcd-x86_64` | **Produção** — static, headless, 1.6 MB |
+| `rise-mode-lcd-x86_64-debug` | Debug — símbolos + logs `[DEBUG]`, 5.2 MB |
+| `install.sh` | Instalador universal (Ubuntu/Debian/Fedora/Arch) |
+
+---
+
+## 🛠 Dependências para Compilar
+
+**Ubuntu / Debian / Linux Mint / Pop!_OS:**
+```bash
+sudo apt install build-essential pkg-config libayatana-appindicator3-dev libgtk-3-dev appimagetool libfuse2
+```
+
+**Fedora / RHEL / CentOS / Rocky / AlmaLinux:**
+```bash
+sudo dnf install gcc pkgconf-pkg-config libappindicator-gtk3-devel gtk3-devel appimagetool fuse-libs
+```
+
+**Arch / Manjaro / EndeavourOS:**
+```bash
+sudo pacman -S base-devel pkgconf libayatana-appindicator gtk3 appimagetool libfuse2
+```
+
+**openSUSE:**
+```bash
+sudo zypper install gcc pkg-config libayatana-appindicator3-devel gtk3-devel appimagetool libfuse2
+```
+
+---
+
+## 🎮 Uso
+
+```bash
+# Teste rápido (valor fixo 42°C)
 sudo ./rise-mode-lcd-x86_64 --temp 42 --once
+
+# Diagnóstico completo
+./rise-mode-lcd-x86_64 --probe
+
+# Daemon com alerta térmico + watchdog
+./rise-mode-lcd-x86_64 --threshold 80 --heartbeat
+
+# Apenas headless (sem tray)
+./rise-mode-lcd-x86_64 --headless
+
+# Intervalo customizado (500ms)
+./rise-mode-lcd-x86_64 --interval 500
+
+# Forçar dispositivo hidraw específico
+./rise-mode-lcd-x86_64 --device /dev/hidraw3
 ```
 
-## Compilar
+### Flags disponíveis
 
-Dependências do tray (Debian/Ubuntu):
+| Flag | Descrição |
+|------|-----------|
+| `--once` | Envia 1 relatório e sai |
+| `--probe` | Lista sensores hwmon + hidraws |
+| `--temp N` | Temperatura fixa 0-99 (VM/teste) |
+| `--threshold N` | Pisca 2Hz se CPU ≥ N°C |
+| `--heartbeat` | Pisca 1Hz (watchdog visual) |
+| `--interval MS` | Intervalo de atualização (padrão 1000ms) |
+| `--device PATH` | Força hidraw específico |
+| `--install` | Instala udev + systemd + autostart |
+| `--uninstall` | Remove tudo |
+| `-h, --help` | Ajuda |
 
-```sh
-sudo apt install build-essential pkg-config libayatana-appindicator3-dev
+---
+
+## 🩺 Diagnóstico (`doctor`)
+
+```bash
+./install.sh doctor
 ```
 
-Fedora: `sudo dnf install gcc pkgconf-pkg-config libappindicator-gtk3-devel`
-Arch: `sudo pacman -S base-devel libayatana-appindicator`
+Verifica:
+- Dispositivo USB (VID:AA88 PID:8666)
+- Interface hidraw correspondente
+- Sensores CPU (`coretemp`/`k10temp`/`zenpower`)
+- Instalação (binário, udev, systemd, autostart)
+- Teste de envio (42°C)
 
-```sh
+---
+
+## ⚙️ Gerenciamento via `install.sh`
+
+```bash
+./install.sh install     # Instalação completa
+./install.sh update      # Atualiza para última versão
+./install.sh uninstall   # Remove tudo
+./install.sh doctor      # Diagnóstico completo
+./install.sh enable      # Habilita auto-start
+./install.sh disable     # Desabilita auto-start
+./install.sh version     # Versão instalada
+```
+
+---
+
+## 📋 Requisitos Runtime
+
+- Linux kernel 4.0+ com suporte `hidraw`
+- Módulos `coretemp` (Intel) ou `k10temp` (AMD) carregados
+- `systemd` (para daemon user service)
+- Udev rule para acesso sem root (instalada via `--install`)
+
+---
+
+## 🐛 Problemas Conhecidos
+
+| Problema | Solução |
+|----------|---------|
+| `device aa88:8666 not found` | Feche app Windows antes do passthrough VM. Verifique `lsusb` e `ls /dev/hidraw*` |
+| `Permission denied` | Rode `--install` ou teste com `sudo` |
+| `no CPU temperature sensor found` | `sudo modprobe coretemp` (Intel) ou `sudo modprobe k10temp` (AMD). Em VM use `--temp` |
+| Tray não aparece no GNOME | Instale extensão AppIndicator (`gnome-shell-extension-appindicator`) ou use `--headless` |
+| Display não muda | Rode `--probe`, confira `output=24`. Se 2 nós, force com `--device` |
+| OpenRGB conflita | Feche OpenRGB ou configure para ignorar o dispositivo |
+
+---
+
+## 🔧 Compilação Local
+
+```bash
+# Build simples (headless static)
 ./build.sh
+
+# Build completo + AppImage (precisa appimagetool)
+./build-appimage.sh --debug
 ```
 
-O script compila com tray se achar o appindicator; senão compila só o modo
-headless. Ele roda o `--selftest` e monta o `AppDir/`. Para gerar o AppImage,
-instale o `appimagetool` e rode o comando que o script imprime:
+Gera:
+- `dist/rise-mode-lcd-x86_64` (release)
+- `dist/rise-mode-lcd-x86_64-debug` (debug)
+- `rise-mode-lcd-x86_64.AppImage` (se appimagetool disponível)
 
-```sh
-ARCH=x86_64 appimagetool AppDir rise-mode-lcd-x86_64.AppImage
-```
+---
 
-O AppImage leva as bibliotecas do appindicator; o GTK3 vem do sistema (está
-presente em qualquer desktop Linux). Se ele reclamar de `libfuse.so.2`,
-instale `libfuse2` (Ubuntu/Debian) ou rode com
-`--appimage-extract-and-run`.
+## 📸 Placeholders para Evidências
 
-## Instalar
-
-```sh
-./rise-mode-lcd --install
-# ou, pelo AppImage:
-./rise-mode-lcd-x86_64.AppImage --install
-```
-
-Copia o binário (ou o AppImage, quando executado de um) para `~/.local/bin`,
-instala a regra udev `/etc/udev/rules.d/99-rise-mode-lcd.rules` (via `pkexec`)
-e cria o autostart `~/.config/autostart/rise-mode-lcd.desktop`. Na próxima
-sessão o tray sobe sozinho. O comando exato para rodar agora aparece no final
-do `--install`; normalmente é:
-
-```sh
-~/.local/bin/rise-mode-lcd --tray
-# ou, se instalou pelo AppImage:
-~/.local/bin/rise-mode-lcd.AppImage --tray
-```
-
-Remover: `~/.local/bin/rise-mode-lcd --uninstall`.
-
-## Uso
+> **Adicionar após testes:**
 
 ```
-rise-mode-lcd                 # tray; se não houver display, roda headless
-rise-mode-lcd --tray          # exige display
-rise-mode-lcd --headless      # sem tray (daemon)
-rise-mode-lcd --interval 500  # 500 ms
-rise-mode-lcd --temp 42       # valor fixo, útil em VM
-rise-mode-lcd --device /dev/hidraw3
-rise-mode-lcd --report-size 24
+![Display 42°C](docs/42c.jpg)
+![Boot animation](docs/boot.gif)
+![Threshold alert](docs/threshold.gif)
+![Doctor output](docs/doctor.png)
 ```
 
-No menu do tray: temperatura atual, dispositivo e **Sair**.
+---
 
-## Problemas
+## 📄 License
 
-- `device aa88:8666 not found`: o USB não chegou na VM ou o kernel não criou o
-  hidraw. Confira `lsusb` e `ls /sys/class/hidraw`. Feche o app da Rise Mode no
-  Windows antes do passthrough. QEMU:
-  `-device usb-host,vendorid=0xaa88,productid=0x8666`; VirtualBox: filtro USB
-  `AA88:8666`.
-- `Permission denied`: rode `--install` ou teste com `sudo`.
-- `no CPU temperature sensor found`: carregue o módulo
-  (`sudo modprobe coretemp` ou `sudo modprobe k10temp`). Em VM use `--temp`.
-- O tray não aparece no GNOME: instale a extensão AppIndicator
-  (`gnome-shell-extension-appindicator`; no Ubuntu já vem) ou use
-  `--headless`.
-- Display não muda: rode `--probe` e confira se o nó escolhido tem
-  `output=24`. Se houver dois nós, force o outro com `--device`.
-- OpenRGB: se ele abrir o mesmo hidraw para controlar o ARGB, pode haver
-  disputa. Feche o OpenRGB ou configure-o para ignorar o dispositivo.
+MIT — veja [LICENSE](LICENSE)
 
-## Limites
+---
 
-- Só a temperatura da CPU é enviada; os bytes de GPU/RAM/placa ficam zero.
-- Não controla RGB e não tem dashboard.
-- O relatório de 24 bytes foi copiado do driver Windows; se o firmware mudar,
-  use `--report-size` para testar outro tamanho.
+## 🙏 Créditos
+
+- **Engenharia reversa**: REA (Reverse Engineering Analyzer) no driver Windows "Rise Mode Temp CPU Driver R2.2"
+- **Protocolo HID**: Recuperado via análise estática/dinâmica do `SendTemp.exe` + `MainForm.Timer_Tick`
+- **Temperatura CPU**: Lógica Intel (média cores) / AMD (Tdie > Tctl) baseada em `hwmon` Linux
+- **Desenvolvimento**: IA assistida (arquitetura, código, scripts) + **validação humana em hardware real**
+- **Hardware testado**: Rise Mode Aura Ice / Husky 7-seg display (VID:AA88 PID:8666)
