@@ -39,6 +39,8 @@ jobs:
 
       - name: Construir pacote .deb
         run: |
+          # Garantir permissões corretas nos scripts de manutenção
+          chmod 755 packaging/deb/DEBIAN/postinst packaging/deb/DEBIAN/prerm packaging/deb/DEBIAN/postrm
           cp rise-mode-lcd-x86_64 packaging/deb/usr/bin/rise-mode-lcd-x86_64
           sed -i "s/^Version:.*/Version: ${VERSION}-1/" packaging/deb/DEBIAN/control
           dpkg-deb --build packaging/deb "rise-mode-lcd_${VERSION}-1_amd64.deb"
