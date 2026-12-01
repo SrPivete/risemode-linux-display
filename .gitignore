@@ -18,3 +18,9 @@ Thumbs.db
 # Temporary
 *.tmp
 *.temp
+
+# Variáveis de ambiente locais - nunca commitar
+.env
+.env.local
+*.env
+.secrets
