@@ -144,29 +144,71 @@ static int open_hidraw(const char *dev)
     int fd=open(dev,O_RDWR|O_CLOEXEC); if(fd<0)fd=open(dev,O_WRONLY|O_CLOEXEC); return fd;
 }
 
-static int send_temp(int fd, int sz, int id, int temp)
+/* Modos de envio, para diagnosticar o tamanho real do report. */
+enum { REPORT_AUTO=0, REPORT_DESC=1, REPORT_24=2, REPORT_BOTH=3 };
+
+static const char *report_name(int mode)
+{
+    switch(mode){
+    case REPORT_DESC: return "11";
+    case REPORT_24: return "24";
+    case REPORT_BOTH: return "both";
+    default: return "auto";
+    }
+}
+
+static int parse_report(const char *s)
+{
+    if(!strcmp(s,"auto"))return REPORT_AUTO;
+    if(!strcmp(s,"desc")||!strcmp(s,"11"))return REPORT_DESC;
+    if(!strcmp(s,"24"))return REPORT_24;
+    if(!strcmp(s,"both"))return REPORT_BOTH;
+    return -1;
+}
+
+static int write_report(int fd, int len, const uint8_t *buf)
+{
+    ssize_t n=write(fd,buf,(size_t)len);
+    return n==len?0:-1;
+}
+
+static int send_temp(int fd, int sz, int id, int temp, int mode)
 {
     if(temp<0)temp=0; if(temp>99)temp=99;
     uint8_t buf[REPORT_SIZE]={0}; buf[0]=(uint8_t)id; buf[1]=(uint8_t)temp;
-    /* O protocolo reverso usa 24 bytes, mas o descritor desta unidade anuncia
-       11. Enviamos os dois formatos (os 11 primeiros bytes são iguais) para
-       funcionar tanto no firmware original quanto em variantes. */
-    int ok=0; ssize_t n=write(fd,buf,REPORT_SIZE);
-    if(n==REPORT_SIZE)ok=1;
-    if(sz>0&&sz<REPORT_SIZE){ n=write(fd,buf,sz); if(n==sz)ok=1; }
-    return ok?0:-1;
+    int desc=(sz>0&&sz<=REPORT_SIZE)?sz:REPORT_SIZE;
+
+    /* O descritor HID desta unidade anuncia 11 bytes; a engenharia reversa
+       achou um buffer de 24. O padrão usa o descritor (o que o driver Windows
+       realmente envia) e só tenta 24 se o kernel recusar. */
+    switch(mode){
+    case REPORT_DESC:
+        return write_report(fd,desc,buf);
+    case REPORT_24:
+        return write_report(fd,REPORT_SIZE,buf);
+    case REPORT_BOTH:
+        { int ok=0;
+          if(write_report(fd,REPORT_SIZE,buf)==0)ok=1;
+          if(desc<REPORT_SIZE&&write_report(fd,desc,buf)==0)ok=1;
+          return ok?0:-1; }
+    default:
+        if(desc<REPORT_SIZE&&write_report(fd,desc,buf)==0)return 0;
+        return write_report(fd,REPORT_SIZE,buf);
+    }
 }
 
 /* Um --once avisa o daemon para não sobrescrever o valor de teste por 5s. */
 static void test_lock_path(char *p, size_t n)
 {
-    snprintf(p,n,"/tmp/rise-mode-lcd-%u.test",(unsigned)getuid());
+    /* Caminho fixo: o daemon e o --once podem rodar com usuários diferentes
+       (ex.: sudo) e precisam enxergar o mesmo aviso. */
+    snprintf(p,n,"/tmp/rise-mode-lcd.test");
 }
 
 static void mark_test(void)
 {
     char p[PATH_MAX]; test_lock_path(p,sizeof p);
-    int fd=open(p,O_WRONLY|O_CREAT|O_TRUNC,0600);
+    int fd=open(p,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC|O_NOFOLLOW,0666);
     if(fd>=0){ if(write(fd,"1",1)<0){} close(fd); }
 }
 
@@ -230,11 +272,11 @@ static int read_cpu_temp(float *out)
 }
 
 /* ---------- Boot animation ---------- */
-static void boot_anim(int fd, int sz, int id)
+static void boot_anim(int fd, int sz, int id, int mode)
 {
-    for(int i=0;i<=99;i++){send_temp(fd,sz,id,i);usleep(12000);}
-    for(int i=99;i>=0;i--){send_temp(fd,sz,id,i);usleep(8000);}
-    for(int k=0;k<3;k++){send_temp(fd,sz,id,0);usleep(80000);send_temp(fd,sz,id,88);usleep(80000);}
+    for(int i=0;i<=99;i++){send_temp(fd,sz,id,i,mode);usleep(12000);}
+    for(int i=99;i>=0;i--){send_temp(fd,sz,id,i,mode);usleep(8000);}
+    for(int k=0;k<3;k++){send_temp(fd,sz,id,0,mode);usleep(80000);send_temp(fd,sz,id,88,mode);usleep(80000);}
 }
 
 /* ---------- Error blink patterns ---------- */
@@ -283,8 +325,7 @@ static int do_install(int rm)
     log_msg("installed: udev + autostart -> %s",target); return 0;
 }
 
-/* ---------- Probe ---------- */
-static void do_probe(void)
+static void do_probe(int report_mode)
 {
     puts("== hwmon =="); DIR *d=opendir("/sys/class/hwmon");
     if(d){struct dirent *e; while((e=readdir(d))){if(strncmp(e->d_name,"hwmon",5))continue;
@@ -301,18 +342,18 @@ static void do_probe(void)
         snprintf(sys,sizeof sys,"/sys/class/hidraw/%s",e->d_name); snprintf(p,sizeof p,"%s/device/uevent",sys);
         if(read_file(p,ue,sizeof ue)<0)continue; h=strstr(ue,"HID_ID="); if(!h||sscanf(h+7,"%x:%x:%x",&bus,&vid,&pid)!=3)continue;
         if(vid==VID&&pid==PID){char dv[PATH_MAX]; struct hid_desc hd; get_hid_info(sys,dv,sizeof dv,&hd);
-            printf("  %-14s %04x:%04x  desc=%d id=%d envio=%d  <-- match\n",dv,vid,pid,hd.out_len,hd.out_id,REPORT_SIZE);}
+            printf("  %-14s %04x:%04x  desc=%d id=%d envio=%s  <-- match\n",dv,vid,pid,hd.out_len,hd.out_id,report_name(report_mode));}
         else printf("  /dev/%-9s %04x:%04x\n",e->d_name,vid,pid);
     } closedir(d);
 }
 
 /* ---------- Main ---------- */
 static void usage(const char *a)
-{ fprintf(stderr,"Usage: %s [opts]\n  --once          one shot\n  --probe         list sensors/hidraw\n  --temp N        fixed temp (0-99)\n  --threshold N   blink if >= N°C\n  --heartbeat     blink 1Hz (watchdog)\n  --interval MS   update ms (default %d)\n  --device PATH   force hidraw\n  --install       install udev+autostart\n  --uninstall     remove\n  -h,--help       this\n",a,INTERVAL_MS); }
+{ fprintf(stderr,"Usage: %s [opts]\n  --once          one shot\n  --probe         list sensors/hidraw\n  --temp N        fixed temp (0-99)\n  --threshold N   blink if >= N°C\n  --heartbeat     blink 1Hz (watchdog)\n  --interval MS   update ms (default %d)\n  --device PATH   force hidraw\n  --report MODE   auto|11|24|both (default auto)\n  --install       install udev+autostart\n  --uninstall     remove\n  -h,--help       this\n",a,INTERVAL_MS); }
 
 int main(int argc,char **argv)
 {
-    int once=0,probe=0,inst=0,uninst=0,interval=INTERVAL_MS,forced_temp=-1,threshold=-1,heartbeat=0; const char *forced_dev=NULL;
+    int once=0,probe=0,inst=0,uninst=0,interval=INTERVAL_MS,forced_temp=-1,threshold=-1,heartbeat=0,report_mode=REPORT_AUTO; const char *forced_dev=NULL;
     for(int i=1;i<argc;i++){
         if(!strcmp(argv[i],"--once"))once=1;
         else if(!strcmp(argv[i],"--probe"))probe=1;
@@ -323,10 +364,11 @@ int main(int argc,char **argv)
         else if(!strcmp(argv[i],"--heartbeat"))heartbeat=1;
         else if(!strcmp(argv[i],"--interval")&&i+1<argc){interval=atoi(argv[++i]); if(interval<100)interval=100;}
         else if(!strcmp(argv[i],"--device")&&i+1<argc){forced_dev=argv[++i];}
+        else if(!strcmp(argv[i],"--report")&&i+1<argc){int m=parse_report(argv[++i]); if(m<0){fprintf(stderr,"--report: use auto, 11, 24 ou both\n");return 2;} report_mode=m;}
         else if(!strcmp(argv[i],"-h")||!strcmp(argv[i],"--help")){usage(argv[0]);return 0;}
         else{usage(argv[0]);return 2;}
     }
-    if(inst)return do_install(0); if(uninst)return do_install(1); if(probe){do_probe();return 0;}
+    if(inst)return do_install(0); if(uninst)return do_install(1); if(probe){do_probe(report_mode);return 0;}
 
     char dev[PATH_MAX]; struct hid_desc hd; find_hidraw(forced_dev,dev,sizeof dev,&hd);
     int sz=hd.out_len?hd.out_len:REPORT_SIZE, fd=-1, err=0, blink=0; time_t last_blink=0;
@@ -337,11 +379,11 @@ int main(int argc,char **argv)
         else if(forced_temp<0)temp=(int)(t+0.5f);
         if(!dev[0])return log_msg("device not found"),1;
         fd=open_hidraw(dev); if(fd<0)return log_msg("open %s: %s",dev,strerror(errno)),1;
-        int r=send_temp(fd,sz,hd.out_id,temp); if(r)log_msg("write failed"); else{mark_test();printf("%s: %d C\n",dev,temp);}
+        int r=send_temp(fd,sz,hd.out_id,temp,report_mode); if(r)log_msg("write failed"); else{mark_test();printf("%s: %d C\n",dev,temp);}
         close(fd); return r;
     }
 
-    if(dev[0]){fd=open_hidraw(dev); if(fd>=0)boot_anim(fd,sz,hd.out_id); else fd=-1;}
+    if(dev[0]){fd=open_hidraw(dev); if(fd>=0)boot_anim(fd,sz,hd.out_id,report_mode); else fd=-1;}
 
     for(;;){
         int temp=0; float t;
@@ -359,7 +401,7 @@ int main(int argc,char **argv)
         else if(heartbeat&&!err){time_t n=time(NULL); if(n!=last_blink){blink=!blink;last_blink=n;} if(blink)temp=0;}
 
         if(fd<0){if(dev[0]){fd=open_hidraw(dev); if(fd<0)fd=-1;}}
-        if(fd>=0){if(!test_active()&&send_temp(fd,sz,hd.out_id,temp)<0){close(fd);fd=-1;dev[0]=0;}}
+        if(fd>=0){if(!test_active()&&send_temp(fd,sz,hd.out_id,temp,report_mode)<0){close(fd);fd=-1;dev[0]=0;}}
         else if(!dev[0])find_hidraw(forced_dev,dev,sizeof dev,&hd);
 
         struct timespec ts={interval/1000,(long)(interval%1000)*1000000L}; nanosleep(&ts,NULL);

@@ -4,7 +4,7 @@ Daemon Linux para mostrar temperatura da CPU no display 7-segmentos do water coo
 
 ### ✨ Features
 - Lê temperatura CPU (Intel `coretemp`, AMD `k10temp`/`zenpower`) — **média dos cores** no Intel
-- Envia via HID report de 24 bytes (byte[1] = °C, 0-99) e também o tamanho anunciado pelo descritor
+- Envia o report do descritor HID (11 bytes nesta unidade; `--report 24`/`both` para diagnosticar variantes), byte[1] = °C (0-99)
 - Binário estático **zero dependências** (musl libc, ~68 KB)
 - Modo daemon (systemd user service + udev rule)
 - Alertas visuais: `--threshold 80` (pisca 2Hz) + `--heartbeat` (pisca 1Hz watchdog)
@@ -26,7 +26,7 @@ curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main
 O instalador usa o binário da release; se o asset não existir, compila `src/main.c` automaticamente.
 Para o menu interativo: baixe o `install.sh` e rode `bash install.sh`.
 
-> **Teste manual:** o `--once` pausa o daemon por 5s; para garantir, pare antes (`systemctl --user stop rise-mode-lcd`). Em VM sem `coretemp`/`k10temp`, o daemon pisca `88` (E1); use bare metal para a temperatura real.
+> **Teste manual:** o `--once` pausa o daemon por 5s; para garantir, pare antes (`systemctl --user stop rise-mode-lcd`). Se o display não mudar, teste `--report 11`, `--report 24` e `--report both`. Em VM sem `coretemp`/`k10temp`, o daemon pisca `88` (E1); use bare metal para a temperatura real.
 
 ### 🛠 Dependências para Compilar
 Apenas um compilador C. O instalador baixa `build-essential`/`gcc` se precisar compilar.

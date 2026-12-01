@@ -1,0 +1,40 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Instalar Zig
+        run: |
+          curl -fsSL "https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz" -o "$RUNNER_TEMP/zig.tar.xz"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/zig-x86_64-linux-0.17.1" >> "$GITHUB_PATH"
+
+      - name: Compilar binários estáticos
+        run: |
+          zig cc -target x86_64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -static -s \
+            -o rise-mode-lcd-x86_64 src/main.c
+          zig cc -target x86_64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -g \
+            -o rise-mode-lcd-x86_64-debug src/main.c
+          file rise-mode-lcd-x86_64
+
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            rise-mode-lcd-x86_64 \
+            rise-mode-lcd-x86_64-debug \
+            install.sh \
+            --title "Rise Mode Linux Display $GITHUB_REF_NAME" \
+            --notes-file release_notes.md

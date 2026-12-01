@@ -15,7 +15,7 @@ Daemon Linux para mostrar a temperatura da CPU no display 7-segmentos do water c
 ## ✨ Features
 
 - **Temperatura real da CPU**: Intel usa a média dos `Core N` (`coretemp`); AMD usa `Tdie`/`Tccd`, com `Tctl` como fallback (`k10temp`/`zenpower`).
-- **Protocolo HID**: report de 24 bytes no dispositivo `0xAA88:0x8666` (byte 1 = temperatura 0-99 °C).
+- **Protocolo HID**: envia o report do descritor HID (11 bytes nesta unidade, byte 1 = temperatura) e tem `--report 24`/`both` para testar variantes; dispositivo `0xAA88:0x8666` (0-99 °C).
 - **Zero dependências em runtime**: binário C11 estático (musl), sem GTK, sem tray, sem AppImage.
 - **Serviço systemd de usuário**: inicia no login, reinicia sozinho e escreve no `journalctl`.
 - **Alertas visuais**: `--threshold 80` pisca quando a CPU passa do limite; `--heartbeat` pisca 1 Hz como watchdog.
@@ -117,6 +117,11 @@ systemctl --user start rise-mode-lcd
 # Diagnóstico de sensores e hidraw
 ~/.local/bin/rise-mode-lcd-x86_64 --probe
 
+# Se o display não mudar, teste o tamanho do report com o daemon parado
+~/.local/bin/rise-mode-lcd-x86_64 --temp 42 --once --report 11
+~/.local/bin/rise-mode-lcd-x86_64 --temp 42 --once --report 24
+~/.local/bin/rise-mode-lcd-x86_64 --temp 42 --once --report both
+
 # Daemon com alerta térmico + watchdog
 ~/.local/bin/rise-mode-lcd-x86_64 --threshold 80 --heartbeat
 
@@ -138,6 +143,7 @@ systemctl --user start rise-mode-lcd
 | `--heartbeat` | Pisca 1 Hz (watchdog visual) |
 | `--interval MS` | Intervalo de atualização (padrão 1000 ms) |
 | `--device PATH` | Força um hidraw específico |
+| `--report MODE` | `auto` (padrão), `11` (descritor), `24` ou `both` — diagnóstico do protocolo |
 | `--install` | Instala apenas udev + autostart (sem systemd) |
 | `--uninstall` | Remove udev + autostart |
 | `-h, --help` | Ajuda |
@@ -198,8 +204,8 @@ Verifica:
 | `Permission denied` | Rode o instalador e faça logout/login para aplicar a regra udev; para testar na hora, use `sudo ... --once` |
 | `no CPU temperature sensor found` | `sudo modprobe coretemp` (Intel) ou `sudo modprobe k10temp` (AMD). Em VM use `--temp` só para testar o display |
 | Display fica em 0 | O daemon reescreve a cada 1s. O binário novo faz o `--once` pausar o daemon por 5s; se ainda ficar, pare com `systemctl --user stop rise-mode-lcd`. Em VM sem sensor, o daemon pisca `88` de propósito (E1) |
-| `--probe` mostra `out=11` | É o tamanho do descritor HID desta unidade. O app envia o report de 24 bytes do protocolo **e** o tamanho do descritor a cada atualização |
-| Display não muda | Rode `--probe`; se houver dois nós hidraw, force com `--device`. Confira também se o daemon não está sobrescrevendo |
+| `--probe` mostra `out=11` | É o tamanho do descritor HID desta unidade e o modo padrão de envio (`envio=auto` usa 11 e cai para 24 se o kernel recusar). Teste `--report 24` e `--report both` com o daemon parado |
+| Display não muda | Rode `--probe`; se houver dois nós hidraw, force com `--device`. Pare o daemon e teste `--report 11`, `--report 24` e `--report both` |
 | Fedora não mostra sensor | `sudo modprobe coretemp` (Intel) ou `k10temp` (AMD); confira `cat /sys/class/hwmon/hwmon*/name` |
 | OpenRGB conflita | Feche o OpenRGB ou configure-o para ignorar o dispositivo |
 | `linha 1: Not: comando não encontrado` | Instalador antigo baixou a página 404 da release. Use o `install.sh` atual, que valida o ELF e compila se preciso |
