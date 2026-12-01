@@ -16,7 +16,7 @@ Daemon Linux para mostrar a temperatura da CPU no display 7-segmentos do water c
 
 - **Temperatura real da CPU**: Intel usa a média dos `Core N` (`coretemp`); AMD usa `Tdie`/`Tccd`, com `Tctl` como fallback (`k10temp`/`zenpower`).
 - **Protocolo HID**: envia o report do descritor HID (11 bytes nesta unidade, byte 1 = temperatura) e tem `--report 24`/`both` para testar variantes; dispositivo `0xAA88:0x8666` (0-99 °C).
-- **Zero dependências em runtime**: binário C11 estático (musl), sem GTK, sem tray, sem AppImage.
+- **Zero dependências em runtime**: binário C11 estático (musl), sem GTK, sem tray.
 - **Dois modos de instalação**:
   - **User mode** (padrão): `~/.local/bin`, systemd user service, autostart .desktop
   - **System mode** (`--system`): `/usr/bin`, systemd **system service** (multi-user.target)

@@ -10,7 +10,7 @@ set -uo pipefail
 VERSION="0.1.0"
 REPO="SrPivete/risemode-linux-display"
 BIN="rise-mode-lcd-x86_64"
-SHA256_EXPECTED="26fa0bc616a0294a516c2abce710aeab04d0b162d0c5f6aa90671fac5e39c236"
+SHA256_EXPECTED="67ccb1f502a80fd9716d0b3047f430a4dd4a7cb8111e996b9ff064649c8ba524"
 
 # Modo de instalação: user (padrão) ou system (--system)
 INSTALL_MODE="user"
@@ -383,8 +383,7 @@ do_uninstall() {
     rm -f "$SERVICE_PATH" \
           "$BIN_PATH" \
           "$BIN_DIR/rise-mode-lcd-x86_64-debug" \
-          "$BIN_DIR/rise-mode-lcd" \
-          "$BIN_DIR/rise-mode-lcd.AppImage"
+          "$BIN_DIR/rise-mode-lcd"
     if [[ "$INSTALL_MODE" == "user" ]]; then
         rm -f "$AUTOSTART_PATH"
     fi

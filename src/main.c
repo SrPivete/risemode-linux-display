@@ -307,22 +307,20 @@ static int blink_err(int code)
 /* ---------- Install / Uninstall (via --install/--uninstall flags) ---------- */
 static int do_install(int rm)
 {
-    const char *h=getenv("HOME"), *ai=getenv("APPIMAGE");
-    char bin[PATH_MAX], img[PATH_MAX], aut[PATH_MAX], dir[PATH_MAX], target[PATH_MAX];
+    const char *h=getenv("HOME");
+    char bin[PATH_MAX], aut[PATH_MAX], dir[PATH_MAX], target[PATH_MAX];
     if(!h)return log_msg("HOME not set"),1;
     snprintf(bin,sizeof bin,"%s/.local/bin/rise-mode-lcd-x86_64",h);
-    snprintf(img,sizeof img,"%s/.local/bin/rise-mode-lcd.AppImage",h);
     snprintf(aut,sizeof aut,"%s/.config/autostart/rise-mode-lcd.desktop",h);
     if(rm){
-        char cmd[PATH_MAX*3+64]; snprintf(cmd,sizeof cmd,"rm -f '%s' '%s' '%s'",aut,bin,img);
+        char cmd[PATH_MAX*2+64]; snprintf(cmd,sizeof cmd,"rm -f '%s' '%s'",aut,bin);
         system(cmd);
         if(geteuid()==0)system("rm -f /etc/udev/rules.d/99-rise-mode-lcd.rules && udevadm control --reload");
         else system("pkexec sh -c 'rm -f /etc/udev/rules.d/99-rise-mode-lcd.rules && udevadm control --reload'");
         return log_msg("uninstalled"),0;
     }
     snprintf(dir,sizeof dir,"%s/.local/bin",h); if(mkdir_p(dir))return log_msg("mkdir %s: %s",dir,strerror(errno)),1;
-    if(ai&&*ai){snprintf(target,sizeof target,"%s",img); if(!same_file(ai,target)&&copy_file(ai,target,0755)<0)return log_msg("copy %s: %s",target,strerror(errno)),1;}
-    else{char self[PATH_MAX]; ssize_t n=readlink("/proc/self/exe",self,sizeof self-1); if(n<=0)return log_msg("self path"),1; self[n]=0; snprintf(target,sizeof target,"%s",bin); if(!same_file(self,target)&&copy_file(self,target,0755)<0)return log_msg("copy %s: %s",target,strerror(errno)),1;}
+    {char self[PATH_MAX]; ssize_t n=readlink("/proc/self/exe",self,sizeof self-1); if(n<=0)return log_msg("self path"),1; self[n]=0; snprintf(target,sizeof target,"%s",bin); if(!same_file(self,target)&&copy_file(self,target,0755)<0)return log_msg("copy %s: %s",target,strerror(errno)),1;}
     { char tmp[]="/tmp/rise-mode-lcd-XXXXXX", in[512], cm[1024]; int fd=mkstemp(tmp); if(fd<0)return log_msg("mkstemp"),1;
         dprintf(fd,"SUBSYSTEM==\"hidraw\", ATTRS{idVendor}==\"aa88\", ATTRS{idProduct}==\"8666\", TAG+=\"uaccess\"\n"); close(fd);
         snprintf(in,sizeof in,"install -m644 %s /etc/udev/rules.d/99-rise-mode-lcd.rules && udevadm control --reload && udevadm trigger --subsystem-match=hidraw",tmp);
