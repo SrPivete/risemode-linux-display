@@ -265,20 +265,36 @@ static int read_cpu_temp(float *out)
 /* ---------- Boot animation ---------- */
 static void boot_anim(int fd, int sz, int id, int mode)
 {
-    for(int i=0;i<=99;i++){send_temp(fd,sz,id,i,mode);usleep(12000);}
-    for(int i=99;i>=0;i--){send_temp(fd,sz,id,i,mode);usleep(8000);}
-    for(int k=0;k<3;k++){send_temp(fd,sz,id,0,mode);usleep(80000);send_temp(fd,sz,id,88,mode);usleep(80000);}
+    /* 30ms/passo: abaixo disso o painel não acompanha o latch e pisca */
+    for(int i=0;i<=99;i++){send_temp(fd,sz,id,i,mode);usleep(30000);}
+    usleep(200000);
+    for(int i=99;i>=0;i--){send_temp(fd,sz,id,i,mode);usleep(20000);}
+    usleep(150000);
+    for(int k=0;k<3;k++){send_temp(fd,sz,id,0,mode);usleep(120000);send_temp(fd,sz,id,88,mode);usleep(120000);}
 }
 
-/* ---------- Error blink patterns ---------- */
-static int blink_err(int code)
+/* ---------- Blink patterns ----------
+   O fundo do display é LED espelhado: enviar 0 não apaga (mostra 00, 12
+   segmentos acesos ~ 88). Então os erros alternam 88<->11 (contraste
+   máximo de segmentos) e são codificados pelo RITMO do pisca:
+   E1 lento (sensor), E2 rápido (USB), E3 médio (temp inválida). */
+static void blink_pattern(int fd, int sz, int id, int mode, int code)
 {
-    static int phase=0, step=0; time_t now=time(NULL); static time_t last=0;
-    if(now==last)return 0; last=now;
-    const int on=88;
-    if(code==1){ return (phase++%4<2)?on:0; }
-    else if(code==2){ return (step++%8<1||(step%8>2&&step%8<3))?on:0; }
-    else{ return (step++%12<1||(step%12>2&&step%12<3)||(step%12>4&&step%12<5))?on:0; }
+    int us = code==1 ? 500000 : (code==2 ? 125000 : 250000);
+    for(int i=0;i<1000000/(2*us) && !g_shutdown;i++){
+        send_temp(fd,sz,id,88,mode);  usleep(us);
+        send_temp(fd,sz,id,11,mode);  usleep(us);
+    }
+}
+
+/* pisca temp<->0 a hz Hz (threshold=2Hz, heartbeat=1Hz), por ~1s */
+static void blink_value(int fd, int sz, int id, int mode, int temp, int hz)
+{
+    int half = 500000/hz;
+    for(int i=0;i<2*hz && !g_shutdown;i++){
+        send_temp(fd,sz,id,temp,mode); usleep(half);
+        send_temp(fd,sz,id,0,mode);    usleep(half);
+    }
 }
 
 /* ---------- Probe ---------- */
@@ -329,7 +345,7 @@ int main(int argc,char **argv)
     if(probe){do_probe(report_mode);return 0;}
 
     char dev[PATH_MAX]; struct hid_desc hd; find_hidraw(forced_dev,dev,sizeof dev,&hd);
-    int sz=hd.out_len?hd.out_len:REPORT_SIZE, fd=-1, err=0, blink=0; time_t last_blink=0;
+    int sz=hd.out_len?hd.out_len:REPORT_SIZE, fd=-1;
 
     if(once){
         int temp=forced_temp>=0?forced_temp:0; float t;
@@ -346,23 +362,22 @@ int main(int argc,char **argv)
     for(;;){
         if(g_shutdown) break;
 
-        int temp=0; float t;
-        err=0;
+        if(fd<0&&dev[0])fd=open_hidraw(dev);
+        if(fd<0&&!dev[0])find_hidraw(forced_dev,dev,sizeof dev,&hd);
+
+        int temp=0, code=0; float t;
         if(forced_temp>=0)temp=forced_temp;
         else if(read_cpu_temp(&t)==0)temp=(int)(t+0.5f);
-        else{err=1;temp=0;}
+        else code=1;
+        if(!code&&fd<0)code=2;
+        if(!code&&(temp<0||temp>120))code=3;
 
-        if(err){temp=blink_err(1);}
-        else if(!dev[0]||fd<0){err=2;temp=blink_err(2);}
-        else if(temp<0||temp>120){err=3;temp=blink_err(3);}
-        else err=0;
-
-        if(threshold>=0&&temp>=threshold&&!err){time_t n=time(NULL); if(n!=last_blink){blink=!blink;last_blink=n;} if(blink)temp=0;}
-        else if(heartbeat&&!err){time_t n=time(NULL); if(n!=last_blink){blink=!blink;last_blink=n;} if(blink)temp=0;}
-
-        if(fd<0){if(dev[0]){fd=open_hidraw(dev); if(fd<0)fd=-1;}}
-        if(fd>=0){if(!test_active()&&send_temp(fd,sz,hd.out_id,temp,report_mode)<0){close(fd);fd=-1;dev[0]=0;}}
-        else if(!dev[0])find_hidraw(forced_dev,dev,sizeof dev,&hd);
+        if(fd>=0&&!test_active()){
+            if(code)blink_pattern(fd,sz,hd.out_id,report_mode,code);
+            else if(threshold>=0&&temp>=threshold)blink_value(fd,sz,hd.out_id,report_mode,temp,2);
+            else if(heartbeat)blink_value(fd,sz,hd.out_id,report_mode,temp,1);
+            else if(send_temp(fd,sz,hd.out_id,temp,report_mode)<0){close(fd);fd=-1;dev[0]=0;}
+        }
 
         struct timespec ts={interval/1000,(long)(interval%1000)*1000000L};
         while(nanosleep(&ts,&ts)==-1 && errno==EINTR && !g_shutdown);
