@@ -173,7 +173,7 @@ install_deps() {
     local distro=$(detect_distro) SUDO="sudo"
     log "Detectado: $distro"
     case "$distro" in
-        ubuntu|debian|linuxmint|pop) $SUDO apt-get update -qq && $SUDO apt-get install -y -qq build-essential pkg-config libayatana-appindicator3-dev libgtk-3-dev appimagetool libfuse2 ;;
+        ubuntu|debian|linuxmint|pop) $SUDO apt-get update -qq && $SUDO apt-get install -y -qq build-essential pkg-config libayatana-appindicator3-dev libgtk-3-dev libfuse2 ;;
         fedora|rhel|centos|rocky|almalinux) $SUDO dnf install -y -q gcc pkgconf-pkg-config libappindicator-gtk3-devel gtk3-devel appimagetool fuse-libs ;;
         arch|manjaro|endeavouros) $SUDO pacman -Sy --noconfirm --needed base-devel pkgconf libayatana-appindicator gtk3 appimagetool libfuse2 ;;
         opensuse*) $SUDO zypper install -y -q gcc pkg-config libayatana-appindicator3-devel gtk3-devel appimagetool libfuse2 ;;
@@ -239,7 +239,7 @@ install_deps() {
     local distro=$(detect_distro) SUDO="sudo"
     log "Detectado: $distro"
     case "$distro" in
-        ubuntu|debian|linuxmint|pop) $SUDO apt-get update -qq && $SUDO apt-get install -y -qq build-essential pkg-config libayatana-appindicator3-dev libgtk-3-dev appimagetool libfuse2 ;;
+        ubuntu|debian|linuxmint|pop) $SUDO apt-get update -qq && $SUDO apt-get install -y -qq build-essential pkg-config libayatana-appindicator3-dev libgtk-3-dev libfuse2 ;;
         fedora|rhel|centos|rocky|almalinux) $SUDO dnf install -y -q gcc pkgconf-pkg-config libappindicator-gtk3-devel gtk3-devel appimagetool fuse-libs ;;
         arch|manjaro|endeavouros) $SUDO pacman -Sy --noconfirm --needed base-devel pkgconf libayatana-appindicator gtk3 appimagetool libfuse2 ;;
         opensuse*) $SUDO zypper install -y -q gcc pkg-config libayatana-appindicator3-dev gtk3-devel appimagetool libfuse2 ;;
