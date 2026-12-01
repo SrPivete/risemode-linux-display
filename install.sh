@@ -403,10 +403,14 @@ main_loop() {
     done
 }
 
-# Verifica se está rodando via pipe (curl | bash) - não interativo
-if [[ ! -t 0 ]]; then
-    # Modo não-interativo: roda install direto
-    log "Modo não-interativo detectado — rodando instalação completa..."
+# Força terminal interativo se possível
+if [[ ! -t 0 && -r /dev/tty ]]; then
+    exec < /dev/tty
+fi
+
+# Verifica se é modo não-interativo forçado
+if [[ "${1:-}" == "--non-interactive" ]] || [[ ! -t 0 && ! -r /dev/tty ]]; then
+    log "Modo não-interativo — rodando instalação completa..."
     cmd_install
     exit 0
 fi
