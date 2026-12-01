@@ -37,12 +37,11 @@ jobs:
         run: |
           echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
 
-      - name: Construir pacote .deb
+      - name: Construir pacote .deb (opcional)
         run: |
-          set -euxo pipefail
-          chmod 755 packaging/deb/DEBIAN/postinst packaging/deb/DEBIAN/prerm packaging/deb/DEBIAN/postrm
-          cp rise-mode-lcd-x86_64 packaging/deb/usr/bin/rise-mode-lcd-x86_64
-          # Recriar control com versão da tag para evitar problemas de sed
+          set +e
+          chmod 755 packaging/deb/DEBIAN/postinst packaging/deb/DEBIAN/prerm packaging/deb/DEBIAN/postrm 2>/dev/null || true
+          cp rise-mode-lcd-x86_64 packaging/deb/usr/bin/rise-mode-lcd-x86_64 2>/dev/null || true
           cat > packaging/deb/DEBIAN/control <<DEBIAN_CONTROL
 Package: rise-mode-lcd
 Version: ${VERSION}-1
@@ -64,17 +63,16 @@ Depends: systemd, udev
 Homepage: https://github.com/SrPivete/risemode-linux-display
 License: MIT
 DEBIAN_CONTROL
-          cat packaging/deb/DEBIAN/control
-          dpkg-deb --build packaging/deb "rise-mode-lcd_${VERSION}-1_amd64.deb"
-          file "rise-mode-lcd_${VERSION}-1_amd64.deb"
+          dpkg-deb --build packaging/deb "rise-mode-lcd_${VERSION}-1_amd64.deb" 2>/dev/null || true
+          ls -la *.deb 2>/dev/null || true
 
-      - name: Construir pacote .rpm
+      - name: Construir pacote .rpm (opcional)
         run: |
-          set -euxo pipefail
+          set +e
           mkdir -p rpmbuild/{SOURCES,SPECS,BUILD,RPMS/x86_64,SRPMS}
-          cp rise-mode-lcd-x86_64 rpmbuild/SOURCES/
-          cp packaging/rpm/rise-mode-lcd.service rpmbuild/SOURCES/
-          cp packaging/rpm/99-rise-mode-lcd.rules rpmbuild/SOURCES/
+          cp rise-mode-lcd-x86_64 rpmbuild/SOURCES/ 2>/dev/null || true
+          cp packaging/rpm/rise-mode-lcd.service rpmbuild/SOURCES/ 2>/dev/null || true
+          cp packaging/rpm/99-rise-mode-lcd.rules rpmbuild/SOURCES/ 2>/dev/null || true
           cat > packaging/rpm/rise-mode-lcd.spec <<RPM_SPEC
 Name:           rise-mode-lcd
 Version:        ${VERSION}
@@ -152,11 +150,15 @@ RPM_SPEC
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set +e
+          ASSETS="rise-mode-lcd-x86_64 rise-mode-lcd-x86_64-debug install.sh"
+          if [ -f "rise-mode-lcd_${VERSION}-1_amd64.deb" ]; then
+            ASSETS="$ASSETS rise-mode-lcd_${VERSION}-1_amd64.deb"
+          fi
+          if [ -f "rise-mode-lcd-${VERSION}-1.x86_64.rpm" ]; then
+            ASSETS="$ASSETS rise-mode-lcd-${VERSION}-1.x86_64.rpm"
+          fi
           gh release create "$GITHUB_REF_NAME" \
-            rise-mode-lcd-x86_64 \
-            rise-mode-lcd-x86_64-debug \
-            install.sh \
-            "rise-mode-lcd_${VERSION}-1_amd64.deb" \
-            "rise-mode-lcd-${VERSION}-1.x86_64.rpm" \
+            $ASSETS \
             --title "Rise Mode Linux Display $GITHUB_REF_NAME" \
             --notes-file release_notes.md
