@@ -1,22 +1,24 @@
 #!/bin/bash
-# install.sh — Rise Mode Linux Display Daemon (Interactive Menu)
-# Uso: curl -sSL https://github.com/SrPivete/risemode-linux-display/raw/main/install.sh | bash
+# install.sh — Rise Mode Linux Display Daemon
+# Modo interativo: ./install.sh
+# Modo automático: curl -sSL ... | bash
 
 set -euo pipefail
 
-# ===== AUTO-REEXEC FOR INTERACTIVE MODE =====
-# Se está vindo de pipe (curl | bash) e tem terminal, re-executa no /dev/tty
-if [[ ! -t 0 && -r /dev/tty && "${INSTALL_SH_REEXEC:-}" != "1" ]]; then
-    export INSTALL_SH_REEXEC=1
-    # Baixa o script para temp file e executa no terminal
-    TMP_SCRIPT=$(mktemp)
-    curl -sSL "https://github.com/SrPivete/risemode-linux-display/raw/main/install.sh" > "$TMP_SCRIPT"
-    chmod +x "$TMP_SCRIPT"
-    exec bash "$TMP_SCRIPT" "$@"
-    exit $?
+# ===== INTERACTIVE MODE DETECTION =====
+# Se está num terminal real, usa menu interativo
+# Se é pipe (curl | bash), roda instalação direta
+if [[ -t 0 ]]; then
+    INTERACTIVE=1
+else
+    INTERACTIVE=0
 fi
 
-# ===== MAIN SCRIPT =====
+# Permite forçar modo
+[[ "${1:-}" == "--interactive" ]] && INTERACTIVE=1
+[[ "${1:-}" == "--non-interactive" ]] && INTERACTIVE=0
+
+# ===== CONFIG =====
 REPO="SrPivete/risemode-linux-display"
 BIN="rise-mode-lcd-x86_64"
 BIN_DEBUG="rise-mode-lcd-x86_64-debug"
@@ -24,14 +26,11 @@ INSTALL_DIR="$HOME/.local/bin"
 SERVICE_DIR="$HOME/.config/systemd/user"
 UDEV_RULE="/etc/udev/rules.d/99-rise-mode-lcd.rules"
 AUTOSTART_DIR="$HOME/.config/autostart"
-
-GITHUB_API="https://api.github.com/repos/${REPO}"
-GITHUB_RELEASES="https://github.com/${REPO}/releases"
+GITHUB_RELEASES="https://github.com/SrPivete/risemode-linux-display/releases"
 
 log() { echo -e "\033[1;32m[*] $*\033[0m"; }
 warn() { echo -e "\033[1;33m[!] $*\033[0m"; }
 err() { echo -e "\033[1;31m[✗] $*\033[0m" >&2; }
-info() { echo -e "\033[1;36m[i] $*\033[0m"; }
 
 need_root() {
     if [[ $EUID -ne 0 ]]; then
@@ -93,20 +92,32 @@ install_deps() {
                 2>/dev/null || warn "Alguns pacotes opcionais falharam"
             ;;
         *)
-            warn "Distro não reconhecida ($distro). Instale manualmente:"
-            echo "  build-essential/pkg-config, libayatana-appindicator3-dev, gtk3, appimagetool, fuse2"
+            warn "Distro não reconhecida. Instale manualmente: build-essential, libayatana-appindicator3-dev, gtk3, appimagetool, fuse2"
             ;;
     esac
 }
 
 download_binary() {
     local target="$1"
-    local url="${GITHUB_RELEASES}/latest/download/${target}"
+    local url="https://github.com/SrPivete/risemode-linux-display/releases/latest/download/${target}"
     log "Baixando ${target}..."
-    curl -sSL "$url" -o "${INSTALL_DIR}/${target}" || {
-        err "Falha ao baixar. Verifique: ${GITHUB_RELEASES}"
+    
+    # Try curl first, fallback to wget
+    if command -v curl >/dev/null 2>&1; then
+        curl -sSL "$url" -o "${INSTALL_DIR}/${target}" || {
+            err "Falha ao baixar. Verifique releases no GitHub."
+            return 1
+        }
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q "$url" -O "${INSTALL_DIR}/${target}" || {
+            err "Falha ao baixar. Verifique releases no GitHub."
+            return 1
+        }
+    else
+        err "Nem curl nem wget encontrados. Instale um dos dois."
         return 1
-    }
+    fi
+    
     chmod +x "${INSTALL_DIR}/${target}"
 }
 
@@ -126,7 +137,7 @@ install_systemd() {
     cat > "${SERVICE_DIR}/rise-mode-lcd.service" <<EOF
 [Unit]
 Description=Rise Mode Aura Ice LCD CPU Temperature
-Documentation=https://github.com/${REPO}
+Documentation=https://github.com/SrPivete/risemode-linux-display
 After=graphical-session.target
 
 [Service]
@@ -159,41 +170,41 @@ EOF
     log "Autostart criado"
 }
 
+# ===== CORE FUNCTIONS =====
+REPO="SrPivete/risemode-linux-display"
+BIN="rise-mode-lcd-x86_64"
+BIN_DEBUG="rise-mode-lcd-x86_64-debug"
+INSTALL_DIR="$HOME/.local/bin"
+SERVICE_DIR="$HOME/.config/systemd/user"
+UDEV_RULE="/etc/udev/rules.d/99-rise-mode-lcd.rules"
+AUTOSTART_DIR="$HOME/.config/autostart"
+GITHUB_RELEASES="https://github.com/SrPivete/risemode-linux-display/releases"
+
 cmd_install() {
     log "=== Instalando Rise Mode Linux Display ==="
     mkdir -p "$INSTALL_DIR" "$SERVICE_DIR" "$AUTOSTART_DIR"
 
     install_deps
     download_binary "$BIN"
-    download_binary "$BIN_DEBUG" || warn "Debug binary não encontrado no release"
+    download_binary "$BIN_DEBUG" || warn "Debug binary não encontrado"
     install_udev
     install_systemd
     install_autostart
 
     log "=== Instalação concluída ==="
     echo ""
-    echo "Comandos úteis:"
-    echo "  ${INSTALL_DIR}/${BIN} --probe       # Diagnóstico completo"
-    echo "  ${INSTALL_DIR}/${BIN} --threshold 80 --heartbeat"
-    echo "  systemctl --user status rise-mode-lcd"
-    echo "  journalctl --user -u rise-mode-lcd -f"
-    echo ""
-    echo "O daemon iniciará automaticamente no próximo login."
-    pause
+    echo "Comandos: ${INSTALL_DIR}/${BIN} --probe | --threshold 80 --heartbeat"
+    echo "Daemon inicia automaticamente no login."
+    [[ $INTERACTIVE -eq 1 ]] && pause
 }
 
 cmd_update() {
     log "=== Atualizando ==="
-    local current_version=""
-    if [[ -f "${INSTALL_DIR}/${BIN}" ]]; then
-        current_version=$("${INSTALL_DIR}/${BIN}" --version 2>/dev/null || echo "unknown")
-    fi
-    log "Versão atual: $current_version"
     download_binary "$BIN"
     download_binary "$BIN_DEBUG" || warn "Debug binary não encontrado"
     systemctl --user restart rise-mode-lcd 2>/dev/null || true
-    log "Atualização concluída."
-    pause
+    log "Atualizado."
+    [[ $INTERACTIVE -eq 1 ]] && pause
 }
 
 cmd_uninstall() {
@@ -207,8 +218,8 @@ cmd_uninstall() {
     need_root udevadm control --reload
     need_root udevadm trigger --subsystem-match=hidraw
     systemctl --user daemon-reload
-    log "Desinstalação concluída."
-    pause
+    log "Desinstalado."
+    [[ $INTERACTIVE -eq 1 ]] && pause
 }
 
 cmd_doctor() {
@@ -257,41 +268,32 @@ cmd_doctor() {
     echo ""
     log "4. Instalação..."
     [[ -f "${INSTALL_DIR}/${BIN}" ]] && echo "   ✓ ${INSTALL_DIR}/${BIN}" || echo "   ✗ Binário ausente"
-    [[ -f /etc/udev/rules.d/99-rise-mode-lcd.rules ]] && echo "   ✓ Udev rule" || echo "   ✗ Udev rule ausente"
-    systemctl --user is-enabled rise-mode-lcd >/dev/null 2>&1 && echo "   ✓ Systemd habilitado" || echo "   ✗ Systemd desabilitado"
-    [[ -f "$HOME/.config/autostart/rise-mode-lcd.desktop" ]] && echo "   ✓ Autostart" || echo "   ✗ Autostart ausente"
+    [[ -f /etc/udev/rules.d/99-rise-mode-lcd.rules ]] && echo "   ✓ Udev" || echo "   ✗ Udev ausente"
+    systemctl --user is-enabled rise-mode-lcd >/dev/null 2>&1 && echo "   ✓ Systemd" || echo "   ✗ Systemd"
+    [[ -f "$HOME/.config/autostart/rise-mode-lcd.desktop" ]] && echo "   ✓ Autostart" || echo "   ✗ Autostart"
 
     echo ""
     log "5. Teste display (42°C)..."
-    if [[ -f "${INSTALL_DIR}/${BIN}" ]]; then
-        sudo "${INSTALL_DIR}/${BIN}" --temp 42 --once 2>&1 | head -3
-    fi
-    pause
+    [[ -f "${INSTALL_DIR}/${BIN}" ]] && sudo "${INSTALL_DIR}/${BIN}" --temp 42 --once 2>&1 | head -3
+    [[ $INTERACTIVE -eq 1 ]] && pause
 }
 
 cmd_test_temp() {
-    log "=== Teste Temperatura no Display ==="
-    echo ""
     echo -n "Temperatura (0-99) [Enter=42]: "
     read -r temp
     temp=${temp:-42}
-    
     if ! [[ "$temp" =~ ^[0-9]+$ ]] || [[ $temp -lt 0 ]] || [[ $temp -gt 99 ]]; then
         err "Inválido: $temp (0-99)"
         pause
         return
     fi
-    
     [[ -f "${INSTALL_DIR}/${BIN}" ]] || { err "Não instalado"; pause; return; }
-    
     log "Enviando ${temp}°C..."
     sudo "${INSTALL_DIR}/${BIN}" --temp "$temp" --once
-    log "Verifique o display."
     pause
 }
 
 cmd_enable() {
-    log "Habilitando auto-start..."
     systemctl --user enable --now rise-mode-lcd
     mkdir -p "$HOME/.config/autostart"
     cat > "$HOME/.config/autostart/rise-mode-lcd.desktop" <<EOF
@@ -308,7 +310,6 @@ EOF
 }
 
 cmd_disable() {
-    log "Desabilitando auto-start..."
     systemctl --user disable --now rise-mode-lcd 2>/dev/null || true
     rm -f "$HOME/.config/autostart/rise-mode-lcd.desktop"
     log "Auto-start desabilitado."
@@ -316,8 +317,7 @@ cmd_disable() {
 }
 
 pause() {
-    echo ""
-    read -rp "Pressione Enter para continuar..." _
+    [[ $INTERACTIVE -eq 1 ]] && read -rp "Pressione Enter para continuar..." _
 }
 
 show_menu() {
@@ -333,7 +333,7 @@ show_menu() {
     echo "  2) 🔄 Atualizar"
     echo "  3) 🗑️  Desinstalar"
     echo "  4) 🩺 Diagnóstico (doctor)"
-    echo "  5) 🌡️  Testar Temperatura (--temp XX --once)"
+    echo "  5) 🌡️  Testar Temperatura"
     echo "  6) ✅ Habilitar Auto-Start"
     echo "  7) ❌ Desabilitar Auto-Start"
     echo "  8) ℹ️  Status"
@@ -351,12 +351,22 @@ main_loop() {
             1) cmd_install ;;
             2) cmd_update ;;
             3) 
-                echo -n "Confirmar desinstalação? [s/N]: "
+                echo -n "Confirmar? [s/N]: "
                 read -r confirm
                 [[ "$confirm" =~ ^[sS]$ ]] && cmd_uninstall
                 ;;
             4) cmd_doctor ;;
-            5) cmd_test_temp ;;
+            5) 
+                echo -n "Temperatura [Enter=42]: "
+                read -r temp
+                temp=${temp:-42}
+                if [[ "$temp" =~ ^[0-9]+$ ]] && [[ $temp -ge 0 ]] && [[ $temp -le 99 ]]; then
+                    [[ -f "${INSTALL_DIR}/${BIN}" ]] && sudo "${INSTALL_DIR}/${BIN}" --temp "$temp" --once || err "Não instalado"
+                else
+                    err "Inválido"
+                fi
+                pause
+                ;;
             6) cmd_enable ;;
             7) cmd_disable ;;
             8) 
@@ -385,7 +395,6 @@ GITHUB_RELEASES="https://github.com/SrPivete/risemode-linux-display/releases"
 log() { echo -e "\033[1;32m[*] $*\033[0m"; }
 warn() { echo -e "\033[1;33m[!] $*\033[0m"; }
 err() { echo -e "\033[1;31m[✗] $*\033[0m" >&2; }
-info() { echo -e "\033[1;36m[i] $*\033[0m"; }
 
 need_root() {
     if [[ $EUID -ne 0 ]]; then
@@ -411,13 +420,14 @@ BIN="rise-mode-lcd-x86_64"
 BIN_DEBUG="rise-mode-lcd-x86_64-debug"
 GITHUB_RELEASES="https://github.com/SrPivete/risemode-linux-display/releases"
 
-# Non-interactive flag
-if [[ "${1:-}" == "--non-interactive" ]]; then
-    shift
+# Non-interactive mode (curl | bash) -> auto install
+if [[ $INTERACTIVE -eq 0 ]]; then
+    log "Modo automático — instalando..."
     cmd_install
     exit 0
 fi
 
+# Interactive mode
 log "Rise Mode Linux Display v1.0.0"
 log "Repo: https://github.com/SrPivete/risemode-linux-display"
 echo ""
