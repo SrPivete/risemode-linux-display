@@ -65,18 +65,18 @@ static long read_long(const char *path, long def)
 /* ---------- HID report descriptor parser ---------- */
 static void parse_hid_desc(const uint8_t *d, size_t n, struct hid_desc *r)
 {
-    struct { int id, bits; } out[32]; int noc=0, sz=0, cnt=0, id=0, has_id=0, best=0;
+    struct { int id, bits; } out[32]; int noc=0, id=0, has_id=0, best=0; uint32_t sz=0, cnt=0;
     r->out_len=0; r->out_id=0;
     for (size_t i=0;i<n;) {
-        uint8_t p=d[i++]; int k, v=0;
+        uint8_t p=d[i++]; int k; uint32_t v=0;
         if (p==0xFE){ if(i+2>n)break; int ds=d[i]; i+=2; if(i+(size_t)ds>n)break; i+=ds; continue; }
         k=p&3; if(k==3)k=4; int tp=(p>>2)&3, tg=p>>4;
-        if(i+(size_t)k>n)break; for(int j=0;j<k;j++) v|=(int)d[i+j]<<(8*j); i+=k;
-        if(tp==1){ if(tg==7)sz=v; else if(tg==9)cnt=v; else if(tg==8){id=v;has_id=1;} }
-        else if(tp==0&&tg==9){ int b=sz*cnt; int j=0; while(j<noc&&out[j].id!=id)j++; if(j==noc&&noc<32){out[noc].id=id;out[noc].bits=0;noc++;} if(j<noc)out[j].bits+=b; }
+        if(i+(size_t)k>n)break; for(int j=0;j<k;j++) v|=(uint32_t)d[i+j]<<(8*j); i+=k;
+        if(tp==1){ if(tg==7)sz=v; else if(tg==9)cnt=v; else if(tg==8){id=(int)v;has_id=1;} }
+        else if(tp==0&&tg==9){ uint64_t b=(uint64_t)sz*cnt; if(b>65536)b=65536; /* descritor malformado não pode estourar */ int j=0; while(j<noc&&out[j].id!=id)j++; if(j==noc&&noc<32){out[noc].id=id;out[noc].bits=0;noc++;} if(j<noc)out[j].bits+=(int)b; }
     }
     for(int j=0;j<noc;j++) if(out[j].bits>best){best=out[j].bits;r->out_id=out[j].id;}
-    if(best) r->out_len=(best+7)/8+1; if(!has_id) r->out_id=0;
+    if(best) r->out_len=(int)((best+7)/8)+1; if(!has_id) r->out_id=0;
 }
 
 /* ---------- HID device discovery ---------- */
@@ -140,6 +140,14 @@ static int parse_report(const char *s)
     if(!strcmp(s,"24"))return REPORT_24;
     if(!strcmp(s,"both"))return REPORT_BOTH;
     return -1;
+}
+
+static int parse_num(const char *s, long *out)
+{
+    char *e; if(!s||!*s)return -1; errno=0;
+    long v=strtol(s,&e,10);
+    if(e==s||*e!='\0'||errno==ERANGE)return -1;
+    *out=v; return 0;
 }
 
 static int write_report(int fd, int len, const uint8_t *buf)
@@ -309,10 +317,10 @@ int main(int argc,char **argv)
     for(int i=1;i<argc;i++){
         if(!strcmp(argv[i],"--once"))once=1;
         else if(!strcmp(argv[i],"--probe"))probe=1;
-        else if(!strcmp(argv[i],"--temp")&&i+1<argc){forced_temp=atoi(argv[++i]); if(forced_temp<0)forced_temp=0; if(forced_temp>99)forced_temp=99;}
-        else if(!strcmp(argv[i],"--threshold")&&i+1<argc){threshold=atoi(argv[++i]);}
+        else if(!strcmp(argv[i],"--temp")&&i+1<argc){long n; if(parse_num(argv[++i],&n)){fprintf(stderr,"--temp: número inválido (0-99)\n");return 2;} forced_temp=(int)(n<0?0:(n>99?99:n));}
+        else if(!strcmp(argv[i],"--threshold")&&i+1<argc){long n; if(parse_num(argv[++i],&n)){fprintf(stderr,"--threshold: número inválido\n");return 2;} if(n>999)n=999; if(n<-999)n=-999; threshold=(int)n;}
         else if(!strcmp(argv[i],"--heartbeat"))heartbeat=1;
-        else if(!strcmp(argv[i],"--interval")&&i+1<argc){interval=atoi(argv[++i]); if(interval<100)interval=100;}
+        else if(!strcmp(argv[i],"--interval")&&i+1<argc){long n; if(parse_num(argv[++i],&n)){fprintf(stderr,"--interval: número inválido (ms)\n");return 2;} if(n<100)n=100; if(n>3600000)n=3600000; interval=(int)n;}
         else if(!strcmp(argv[i],"--device")&&i+1<argc){forced_dev=argv[++i];}
         else if(!strcmp(argv[i],"--report")&&i+1<argc){int m=parse_report(argv[++i]); if(m<0){fprintf(stderr,"--report: use auto, 11, 24 ou both\n");return 2;} report_mode=m;}
         else if(!strcmp(argv[i],"-h")||!strcmp(argv[i],"--help")){usage(argv[0]);return 0;}
