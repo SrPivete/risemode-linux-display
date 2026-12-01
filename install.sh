@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install.sh — Rise Mode Linux Display v0.1.0
+# install.sh — Rise Mode Linux Display v0.1.2
 #
 # Auto:      curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | bash
 # Menu:      git clone https://github.com/SrPivete/risemode-linux-display && cd risemode-linux-display && ./install.sh
@@ -7,10 +7,9 @@
 
 set -uo pipefail
 
-VERSION="0.1.0"
+VERSION="0.1.2"
 REPO="SrPivete/risemode-linux-display"
 BIN="rise-mode-lcd-x86_64"
-SHA256_EXPECTED="d9743fa2bb92747b5ea3a0a2bf8b993cc2453695aa597f908ed4334934deac85"
 
 INSTALL_MODE="user"
 
@@ -90,6 +89,10 @@ fetch() {
 }
 
 fetch_source() {
+    # raw.githubusercontent primeiro (sem rate limit); API do GitHub só como fallback
+    if fetch "$RAW_URL/src/main.c" "$1" 2>/dev/null && grep -q 'int main' "$1"; then
+        return 0
+    fi
     if command -v curl >/dev/null 2>&1; then
         if curl -fsSL --connect-timeout 15 \
             -H "Accept: application/vnd.github.raw" \
@@ -98,21 +101,34 @@ fetch_source() {
             return 0
         fi
     fi
-    fetch "$RAW_URL/src/main.c" "$1" 2>/dev/null && grep -q 'int main' "$1"
+    return 1
 }
 
-sha256_check() {
-    local file="$1" expected="$2"
+sha256_verify() {
+    local file="$1"
     if ! command -v sha256sum >/dev/null 2>&1; then
         warn "sha256sum não disponível; pulando verificação de integridade"
         return 0
     fi
-    local actual
+    # Checksum vem do asset SHA256SUMS da própria release (não é fixo no script)
+    local sums="$file.sums" expected actual
+    if ! fetch "$RELEASE_URL/SHA256SUMS" "$sums" 2>/dev/null; then
+        rm -f "$sums"
+        warn "SHA256SUMS indisponível na release; verificando apenas assinatura ELF"
+        return 0
+    fi
+    expected=$(grep -E "(^|[[:space:]])$BIN\$" "$sums" 2>/dev/null | awk '{print $1}' | head -n1)
+    rm -f "$sums"
+    if [[ -z "$expected" ]]; then
+        warn "Binário não listado em SHA256SUMS; verificando apenas assinatura ELF"
+        return 0
+    fi
     actual=$(sha256sum "$file" | cut -d' ' -f1)
     if [[ "$actual" != "$expected" ]]; then
         err "Checksum SHA256 não confere: esperado $expected, obtido $actual"
         return 1
     fi
+    log "Checksum SHA256 OK."
     return 0
 }
 
@@ -161,8 +177,9 @@ install_build_deps() {
 }
 
 download_release() {
-    local tmp="$BIN_DIR/.$BIN.download"
+    local tmp
     mkdir -p "$BIN_DIR"
+    tmp=$(mktemp "$BIN_DIR/.${BIN}.download.XXXXXX") || return 1
     log "Baixando binário da release..."
     if ! fetch "$RELEASE_URL/$BIN" "$tmp" 2>/dev/null; then
         rm -f "$tmp"
@@ -172,7 +189,7 @@ download_release() {
         rm -f "$tmp"
         return 1
     fi
-    if ! sha256_check "$tmp" "$SHA256_EXPECTED"; then
+    if ! sha256_verify "$tmp"; then
         rm -f "$tmp"
         return 1
     fi
@@ -188,7 +205,8 @@ compile_source() {
     tmpdir=$(mktemp -d) || return 1
     src="$tmpdir/main.c"
     logfile="$tmpdir/build.log"
-    tmpbin="$BIN_DIR/.$BIN.build"
+    mkdir -p "$BIN_DIR"
+    tmpbin=$(mktemp "$BIN_DIR/.${BIN}.build.XXXXXX") || return 1
 
     self_dir=""
     if [[ -f "$0" ]]; then
@@ -205,9 +223,9 @@ compile_source() {
             return 1
         fi
     fi
-    if ! grep -q 'int main' "$src" 2>/dev/null; then
+    if ! grep -q 'int main' "$src" 2>/dev/null || ! grep -q 'rise-mode' "$src" 2>/dev/null; then
         rm -rf "$tmpdir"
-        err "O arquivo de código não parece ser um main.c válido."
+        err "O arquivo de código não parece ser o main.c deste projeto."
         return 1
     fi
 
