@@ -2,23 +2,42 @@
 
 Daemon Linux para mostrar temperatura da CPU no display 7-segmentos do water cooler **Rise Mode Aura Ice / Husky** via USB HID (VID:AA88 PID:8666).
 
-### ✨ Features
-- Lê temperatura CPU (Intel `coretemp`, AMD `k10temp`/`zenpower`) — **média dos cores** no Intel
-- Envia o report do descritor HID (11 bytes nesta unidade; `--report 24`/`both` para diagnosticar variantes), byte[1] = °C (0-99)
-- Binário estático **zero dependências** (musl libc, ~70 KB)
-- **Dois modos de instalação**: user (`~/.local/bin` + systemd user) e system (`/usr/bin` + systemd system)
-- Alertas visuais: `--threshold 80` (pisca 2Hz) + `--heartbeat` (pisca 1Hz watchdog)
-- Boot animation: velocímetro 00→99→00
-- Erros no display: pisca `88` em padrões E1 (sensor), E2 (USB) e E3 (temp inválida)
+Linux daemon to show CPU temperature on **Rise Mode Aura Ice / Husky** water cooler 7-segment display via USB HID (VID:AA88 PID:8666).
 
-### 📦 Downloads
-| Arquivo | Uso |
-|---------|-----|
-| `rise-mode-lcd-x86_64` | **Produção** (static, headless, 70 KB) |
-| `rise-mode-lcd-x86_64-debug` | Debug com símbolos (1.6 MB) |
-| `install.sh` | Instalação 1-linha (binário + udev + systemd user/system) |
+---
 
-### 🚀 Instalação Rápida
+## 🌍 Idioma / Language
+
+**Português:** Release notes abaixo em português.
+
+**English:** Release notes below in English.
+
+---
+
+## ✨ Features / Recursos
+
+- Lê temperatura CPU (Intel `coretemp`, AMD `k10temp`/`zenpower`) — **média dos cores** no Intel / Reads CPU temperature (Intel `coretemp`, AMD `k10temp`/`zenpower`) — **core average** on Intel
+- Envia o report do descritor HID (11 bytes nesta unidade; `--report 24`/`both` para diagnosticar variantes), byte[1] = °C (0-99) / Sends descriptor HID report (11 bytes on this unit; `--report 24`/`both` to diagnose variants), byte[1] = °C (0-99)
+- Binário estático **zero dependências** (musl libc, ~70 KB) / Static binary **zero dependencies** (musl libc, ~70 KB)
+- **Dois modos de instalação**: user (`~/.local/bin` + systemd user) e system (`/usr/bin` + systemd system) / **Two installation modes**: user (`~/.local/bin` + systemd user) and system (`/usr/bin` + systemd system)
+- Alertas visuais: `--threshold 80` (pisca 2Hz) + `--heartbeat` (pisca 1Hz watchdog) / Visual alerts: `--threshold 80` (blinks 2Hz) + `--heartbeat` (blinks 1Hz watchdog)
+- Boot animation: velocímetro 00→99→00 / Boot animation: speedometer 00→99→00
+- Erros no display: pisca `88` em padrões E1 (sensor), E2 (USB) e E3 (temp inválida) / Display errors: blinks `88` in patterns E1 (sensor), E2 (USB), E3 (invalid temp)
+
+---
+
+## 📦 Downloads
+
+| Arquivo / File | Uso / Usage |
+|----------------|-------------|
+| `rise-mode-lcd-x86_64` | **Produção** (static, headless, 70 KB) / **Production** (static, headless, 70 KB) |
+| `rise-mode-lcd-x86_64-debug` | Debug com símbolos (1.6 MB) / Debug with symbols (1.6 MB) |
+| `install.sh` | Instalação 1-linha (binário + udev + systemd user/system) / 1-line installation (binary + udev + systemd user/system) |
+
+---
+
+## 🚀 Instalação Rápida / Quick Installation
+
 ```bash
 # Modo user (padrão)
 curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | bash
@@ -27,46 +46,93 @@ curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main
 curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | sudo bash -s -- --system
 ```
 
+```bash
+# User mode (default)
+curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | bash
+
+# System mode (recommended bare metal)
+curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | sudo bash -s -- --system
+```
+
 O instalador usa o binário da release; se o asset não existir, compila `src/main.c` automaticamente.
 Para o menu interativo: baixe o `install.sh` e rode `bash install.sh`.
 
-> **Teste manual:** o `--once` pausa o daemon por 5s; para garantir, pare antes (`systemctl --user stop rise-mode-lcd` ou `sudo systemctl stop rise-mode-lcd`). Se o display não mudar, teste `--report 11`, `--report 24` e `--report both`. Em VM sem `coretemp`/`k10temp`, o daemon pisca `88` (E1); use bare metal para a temperatura real.
+The installer uses release binary; if asset doesn't exist, compiles `src/main.c` automatically.
+For interactive menu: download `install.sh` and run `bash install.sh`.
 
-### 🛠 Correções (v0.1.0)
+> **Teste manual:** o `--once` pausa o daemon por 5s; para garantir, pare antes (`systemctl --user stop rise-mode-lcd` ou `sudo systemctl stop rise-mode-lcd`). Se o display não mudar, teste `--report 11`, `--report 24` e `--report both`. Em VM sem `coretemp`/`k10temp`, o daemon pisca `88` (E1); use bare metal para a temperatura real.
+> **Manual test:** `--once` pauses daemon for 5s; to be sure, stop before (`systemctl --user stop rise-mode-lcd` or `sudo systemctl stop rise-mode-lcd`). If display doesn't change, test `--report 11`, `--report 24` and `--report both`. On VM without `coretemp`/`k10temp`, daemon blinks `88` (E1); use bare metal for real temperature.
+
+---
+
+## 🛠 Correções (v0.1.0)
+
 - Adiciona flag `--system` para instalação system-wide (`/usr/bin` + systemd system service)
 - `have_systemd_system()` verifica systemd do sistema (não user session)
 - `status` e `doctor` auto-detectam modo de instalação
 - `install.sh` valida ELF antes de instalar, fallback compila se release indisponível
 - **Hardening**: temp file race fix (O_EXCL, per-user), signal handling (SIGTERM/SIGINT), EINTR retry, SHA256 verify, build hardening flags (-fstack-protector-strong, _FORTIFY_SOURCE=2)
 - Report ID handling: only sends report ID byte if device declares one
+- Removido suporte AppImage (foco agora em .deb e .rpm)
+- Documentação bilíngue (pt-BR e English)
+- Créditos: OpenCode com modelos Free, morluto/rea para engenharia reversa do driver Windows
 
-### 🛠 Correções (v0.0.2)
+## 🛠 Correções (v0.0.2)
+
 - Corrige a leitura de temperatura que podia descartar núcleos após um label ausente (`errno` não zerado no `strtol`).
 - Prioriza o report de 11 bytes anunciado pelo descritor; `--report 24` e `--report both` testam a variante da engenharia reversa.
 - `--device hidrawN` (sem `/dev/`) agora é aceito.
 - Instalador mais enxuto: detecção por gerenciador de pacotes, `doctor` reutiliza o `--probe`, `enable` reutiliza o serviço systemd.
 - Workflow publica os três assets automaticamente a cada tag.
 
-### 🛠 Correções (v0.0.1)
+## 🛠 Correções (v0.0.1)
+
 - Lançamento inicial: daemon Linux para display Rise Mode Aura Ice/Husky
 - Protocolo HID reversado (VID:AA88 PID:8666, byte[1]=temp 0-99°C)
 - Leitura de temp CPU: Intel (média cores) / AMD (Tdie/Tccd > Tctl)
 - Instalação via systemd user service + udev rule
 - Binário estático C11 (musl), zero dependências runtime
 
-### 🛠 Dependências para Compilar
+---
+
+## 🛠 Dependências para Compilar / Compile Dependencies
+
 Apenas um compilador C. O instalador baixa `build-essential`/`gcc` se precisar compilar.
+Just a C compiler. Installer downloads `build-essential`/`gcc` if needed.
 
 **Ubuntu/Debian:** `sudo apt install build-essential`
 **Fedora:** `sudo dnf install gcc glibc-devel`
 **Arch:** `sudo pacman -S gcc`
 **openSUSE:** `sudo zypper install gcc glibc-devel`
 
-### 📋 Requisitos Runtime
-- Linux kernel 4.0+ com `hidraw`
-- Módulos `coretemp` (Intel) ou `k10temp` (AMD)
-- Udev rule para acesso sem root (instalada pelo `install.sh` ou `--install`)
-- systemd (user ou system)
+---
 
-### 📄 License
+## 📋 Requisitos Runtime / Runtime Requirements
+
+- Linux kernel 4.0+ com `hidraw` / Linux kernel 4.0+ with `hidraw`
+- Módulos `coretemp` (Intel) ou `k10temp` (AMD) / Modules `coretemp` (Intel) or `k10temp` (AMD)
+- Udev rule para acesso sem root (instalada pelo `install.sh` ou `--install`) / Udev rule for rootless access (installed by `install.sh` or `--install`)
+- systemd (user ou system) / systemd (user or system)
+
+---
+
+## 📄 License
+
 MIT
+MIT
+
+---
+
+## 🙏 Créditos / Credits
+
+- **Engenharia reversa**: REA (Reverse Engineering Analyzer) no repositório **morluto/rea** do GitHub, aplicado ao driver Windows "Rise Mode Temp CPU Driver R2.2".
+- **Protocolo HID**: recuperado via análise estática/dinâmica do `SendTemp.exe` + `MainForm.Timer_Tick`.
+- **Temperatura da CPU**: lógica Intel (média dos cores) / AMD (Tdie/Tccd > Tctl) sobre `hwmon`.
+- **Desenvolvimento**: IA assistida (arquitetura, código, scripts) via **OpenCode** com **modelos Free** + **validação humana em hardware real**.
+- **Hardware testado**: Rise Mode Aura Ice / Husky 7-seg (VID `0xAA88`, PID `0x8666`).
+
+- **Reverse engineering**: REA (Reverse Engineering Analyzer) from GitHub repository **morluto/rea**, applied to Windows driver "Rise Mode Temp CPU Driver R2.2".
+- **HID Protocol**: recovered via static/dynamic analysis of `SendTemp.exe` + `MainForm.Timer_Tick`.
+- **CPU Temperature**: Intel logic (core average) / AMD (Tdie/Tccd > Tctl) on `hwmon`.
+- **Development**: AI assisted (architecture, code, scripts) via **OpenCode** with **Free models** + **human validation on real hardware**.
+- **Tested hardware**: Rise Mode Aura Ice / Husky 7-seg (VID `0xAA88`, PID `0x8666`).

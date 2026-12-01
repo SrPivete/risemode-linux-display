@@ -1,0 +1,20 @@
+#!/bin/sh
+# postrm - executado após remoção do pacote
+
+set -e
+
+UDEV_RULE="/etc/udev/rules.d/99-rise-mode-lcd.rules"
+SERVICE_PATH="/etc/systemd/system/rise-mode-lcd.service"
+
+# Remove regra udev
+rm -f "$UDEV_RULE"
+
+# Remove unit systemd
+rm -f "$SERVICE_PATH"
+
+# Recarrega systemd e udev
+systemctl daemon-reload 2>/dev/null || true
+udevadm control --reload-rules 2>/dev/null || true
+udevadm trigger --subsystem-match=hidraw 2>/dev/null || true
+
+exit 0

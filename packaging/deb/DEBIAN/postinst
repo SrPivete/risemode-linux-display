@@ -1,0 +1,48 @@
+#!/bin/sh
+# postinst - executado após instalação do pacote
+
+set -e
+
+BIN_PATH="/usr/bin/rise-mode-lcd-x86_64"
+SERVICE_NAME="rise-mode-lcd.service"
+SERVICE_PATH="/etc/systemd/system/$SERVICE_NAME"
+UDEV_RULE="/etc/udev/rules.d/99-rise-mode-lcd.rules"
+
+# 1. Garante permissões do binário
+chmod 755 "$BIN_PATH"
+
+# 2. Instala regra udev
+cat > "$UDEV_RULE" <<'UDEV_EOF'
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="aa88", ATTRS{idProduct}=="8666", TAG+="uaccess"
+UDEV_EOF
+
+# 3. Instala unit systemd
+cat > "$SERVICE_PATH" <<'SERVICE_EOF'
+[Unit]
+Description=Rise Mode Aura Ice LCD CPU Temperature
+Documentation=https://github.com/SrPivete/risemode-linux-display
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/rise-mode-lcd-x86_64
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
+SERVICE_EOF
+
+# 4. Recarrega systemd e udev
+systemctl daemon-reload
+udevadm control --reload-rules
+udevadm trigger --subsystem-match=hidraw
+
+# 5. Habilita e inicia o serviço
+systemctl enable rise-mode-lcd.service
+systemctl restart rise-mode-lcd.service
+
+echo "rise-mode-lcd instalado e iniciado com sucesso."
+echo "Verifique status: systemctl status rise-mode-lcd"
+echo "Teste manual: $BIN_PATH --temp 42 --once"
+
+exit 0
