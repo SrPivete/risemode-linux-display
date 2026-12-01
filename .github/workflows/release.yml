@@ -37,18 +37,34 @@ jobs:
         run: |
           echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
 
-      - name: Preparar e construir pacote .deb
+      - name: Construir pacote .deb
         run: |
           set -euxo pipefail
-          # Garantir permissões corretas nos scripts de manutenção
           chmod 755 packaging/deb/DEBIAN/postinst packaging/deb/DEBIAN/prerm packaging/deb/DEBIAN/postrm
-          ls -la packaging/deb/DEBIAN/
-          # Copiar binário
           cp rise-mode-lcd-x86_64 packaging/deb/usr/bin/rise-mode-lcd-x86_64
-          # Ajustar versão
-          sed -i "s/^Version:.*/Version: ${VERSION}-1/" packaging/deb/DEBIAN/control
-          cat packaging/deb/DEBIAN/control | head -n 3
-          # Construir .deb
+          # Recriar control com versão da tag para evitar problemas de sed
+          cat > packaging/deb/DEBIAN/control <<DEBIAN_CONTROL
+Package: rise-mode-lcd
+Version: ${VERSION}-1
+Section: utils
+Priority: optional
+Architecture: amd64
+Maintainer: SrPivete <pivete@users.noreply.github.com>
+Description: CPU temperature on Rise Mode Aura Ice 7-segment display
+ Daemon Linux para mostrar a temperatura da CPU no display 7-segmentos
+ do water cooler Rise Mode Aura Ice / Husky via USB HID (VID:AA88 PID:8666).
+ .
+ Características:
+ - Temperatura real da CPU (Intel coretemp, AMD k10temp/zenpower)
+ - Protocolo HID: report do descritor (11 bytes, byte[1]=temp 0-99°C)
+ - Binário estático C11 (musl), zero dependências runtime
+ - Serviço systemd com auto-restart
+ - Alertas visuais: threshold (pisca 2Hz) + heartbeat (pisca 1Hz)
+Depends: systemd, udev
+Homepage: https://github.com/SrPivete/risemode-linux-display
+License: MIT
+DEBIAN_CONTROL
+          cat packaging/deb/DEBIAN/control
           dpkg-deb --build packaging/deb "rise-mode-lcd_${VERSION}-1_amd64.deb"
           file "rise-mode-lcd_${VERSION}-1_amd64.deb"
 
@@ -59,7 +75,68 @@ jobs:
           cp rise-mode-lcd-x86_64 rpmbuild/SOURCES/
           cp packaging/rpm/rise-mode-lcd.service rpmbuild/SOURCES/
           cp packaging/rpm/99-rise-mode-lcd.rules rpmbuild/SOURCES/
-          sed -i "s/^Version:.*/Version: ${VERSION}/" packaging/rpm/rise-mode-lcd.spec
+          cat > packaging/rpm/rise-mode-lcd.spec <<RPM_SPEC
+Name:           rise-mode-lcd
+Version:        ${VERSION}
+Release:        1%{?dist}
+Summary:        CPU temperature on Rise Mode Aura Ice 7-segment display
+License:        MIT
+URL:            https://github.com/SrPivete/risemode-linux-display
+Source0:        rise-mode-lcd-x86_64
+Source1:        rise-mode-lcd.service
+Source2:        99-rise-mode-lcd.rules
+BuildArch:      x86_64
+
+Requires:       systemd, udev
+
+%description
+Daemon Linux para mostrar a temperatura da CPU no display 7-segmentos
+do water cooler Rise Mode Aura Ice / Husky via USB HID (VID:AA88 PID:8666).
+
+Linux daemon to show CPU temperature on the Rise Mode Aura Ice / Husky
+water cooler 7-segment display via USB HID.
+
+%prep
+echo "Using prebuilt binaries and config files"
+
+%build
+echo "Binaries already built"
+
+%install
+mkdir -p %{buildroot}%{_bindir}
+mkdir -p %{buildroot}%{_unitdir}
+mkdir -p %{buildroot}%{_udevrulesdir}
+
+install -m 0755 %{Source0} %{buildroot}%{_bindir}/rise-mode-lcd-x86_64
+
+install -m 0644 -D %{SOURCE1} %{buildroot}%{_unitdir}/rise-mode-lcd.service
+
+install -m 0644 -D %{SOURCE2} %{buildroot}%{_udevrulesdir}/99-rise-mode-lcd.rules
+
+%post
+systemctl daemon-reload
+systemctl enable rise-mode-lcd.service 2>/dev/null || true
+systemctl restart rise-mode-lcd.service 2>/dev/null || true
+udevadm control --reload-rules 2>/dev/null || true
+udevadm trigger --subsystem-match=hidraw 2>/dev/null || true
+
+%preun
+systemctl stop rise-mode-lcd.service 2>/dev/null || true
+systemctl disable rise-mode-lcd.service 2>/dev/null || true
+
+%postun
+systemctl daemon-reload 2>/dev/null || true
+udevadm control --reload-rules 2>/dev/null || true
+
+%files
+%{_bindir}/rise-mode-lcd-x86_64
+%{_unitdir}/rise-mode-lcd.service
+%{_udevrulesdir}/99-rise-mode-lcd.rules
+
+%changelog
+* Tue Dec 01 2026 SrPivete <pivete@users.noreply.github.com> - ${VERSION}-1
+- Initial RPM package
+RPM_SPEC
           rpmbuild -ba packaging/rpm/rise-mode-lcd.spec \
             --define "_topdir $PWD/rpmbuild" \
             --define "_rpmdir $PWD" \
