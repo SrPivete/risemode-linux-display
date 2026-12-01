@@ -33,37 +33,32 @@ jobs:
             -o rise-mode-lcd-x86_64-debug src/main.c
           file rise-mode-lcd-x86_64
 
+      - name: Extrair versão da tag
+        run: |
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
       - name: Construir pacote .deb
         run: |
-          # Copiar binário para a estrutura do .deb
           cp rise-mode-lcd-x86_64 packaging/deb/usr/bin/rise-mode-lcd-x86_64
-          # Ajustar versão no control para a tag atual
-          sed -i "s/Version:        0.1.1/Version:        ${GITHUB_REF_NAME#v}-1/" packaging/deb/DEBIAN/control
-          # Construir .deb
-          dpkg-deb --build packaging/deb "rise-mode-lcd_${GITHUB_REF_NAME#v}-1_amd64.deb"
-          file "rise-mode-lcd_${GITHUB_REF_NAME#v}-1_amd64.deb"
+          sed -i "s/^Version:.*/Version: ${VERSION}-1/" packaging/deb/DEBIAN/control
+          dpkg-deb --build packaging/deb "rise-mode-lcd_${VERSION}-1_amd64.deb"
+          file "rise-mode-lcd_${VERSION}-1_amd64.deb"
 
       - name: Construir pacote .rpm
         run: |
-          # Preparar diretório rpmbuild
           mkdir -p rpmbuild/{SOURCES,SPECS,BUILD,RPMS/x86_64,SRPMS}
-          # Copiar fontes para SOURCES
           cp rise-mode-lcd-x86_64 rpmbuild/SOURCES/
           cp packaging/rpm/rise-mode-lcd.service rpmbuild/SOURCES/
           cp packaging/rpm/99-rise-mode-lcd.rules rpmbuild/SOURCES/
-          # Ajustar versão no spec para a tag atual
-          sed -i "s/Version:        0.1.1/Version:        ${GITHUB_REF_NAME#v}/" packaging/rpm/rise-mode-lcd.spec
-          sed -i "s/Release:        1%{?dist}/Release:        1%{?dist}/" packaging/rpm/rise-mode-lcd.spec
-          # Construir .rpm
+          sed -i "s/^Version:.*/Version: ${VERSION}/" packaging/rpm/rise-mode-lcd.spec
           rpmbuild -ba packaging/rpm/rise-mode-lcd.spec \
             --define "_topdir $PWD/rpmbuild" \
             --define "_rpmdir $PWD" \
             --define "_builddir $PWD/rpmbuild/BUILD" \
             --define "_sourcedir $PWD/rpmbuild/SOURCES" \
             --define "_specdir $PWD/packaging/rpm" 2>&1 | tail -n 10 || true
-          # Copiar .rpm gerado para raiz
-          if [ -f "rpmbuild/RPMS/x86_64/rise-mode-lcd-${GITHUB_REF_NAME#v}-1.x86_64.rpm" ]; then
-            cp "rpmbuild/RPMS/x86_64/rise-mode-lcd-${GITHUB_REF_NAME#v}-1.x86_64.rpm" .
+          if [ -f "rpmbuild/RPMS/x86_64/rise-mode-lcd-${VERSION}-1.x86_64.rpm" ]; then
+            cp "rpmbuild/RPMS/x86_64/rise-mode-lcd-${VERSION}-1.x86_64.rpm" .
           fi
           ls -la *.rpm 2>/dev/null || true
 
@@ -75,7 +70,7 @@ jobs:
             rise-mode-lcd-x86_64 \
             rise-mode-lcd-x86_64-debug \
             install.sh \
-            "rise-mode-lcd_${GITHUB_REF_NAME#v}-1_amd64.deb" \
-            "rise-mode-lcd-${GITHUB_REF_NAME#v}-1.x86_64.rpm" \
+            "rise-mode-lcd_${VERSION}-1_amd64.deb" \
+            "rise-mode-lcd-${VERSION}-1.x86_64.rpm" \
             --title "Rise Mode Linux Display $GITHUB_REF_NAME" \
             --notes-file release_notes.md
