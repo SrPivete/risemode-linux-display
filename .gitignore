@@ -1,0 +1,5 @@
+# C:\Users\Allisson\Desktop\teste\rise-mode-lcd\.gitignore
+dist/
+*.o
+*.log
+AppDir/
