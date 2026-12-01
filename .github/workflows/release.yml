@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Instalar Zig
         run: |
@@ -43,7 +43,7 @@ jobs:
           chmod 755 packaging/deb/DEBIAN/postinst packaging/deb/DEBIAN/prerm packaging/deb/DEBIAN/postrm 2>/dev/null || true
           cp rise-mode-lcd-x86_64 packaging/deb/usr/bin/rise-mode-lcd-x86_64 2>/dev/null || true
           sed -i "s/^Version:.*/Version: ${VERSION}-1/" packaging/deb/DEBIAN/control 2>/dev/null || true
-          dpkg-deb --build packaging/deb "rise-mode-lcd_${VERSION}-1_amd64.deb" 2>/dev/null || echo "deb build falhou (não crítico)"
+          dpkg-deb --build --root-owner-group packaging/deb "rise-mode-lcd_${VERSION}-1_amd64.deb" 2>/dev/null || echo "deb build falhou (não crítico)"
           ls -la *.deb 2>/dev/null || true
 
       - name: Construir pacote .rpm
