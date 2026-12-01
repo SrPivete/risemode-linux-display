@@ -1,3 +1,17 @@
+## Rise Mode Linux Display 0.2.12
+
+Display mais legível: animação sem flicker e códigos de erro legíveis no fundo LED espelhado.
+More readable display: flicker-free animation and error codes visible on the mirrored LED background.
+
+### 🛠 Correções / Fixes (0.2.12)
+
+- Animação de boot mais lenta (30 ms/passo) — o painel não acompanha atualizações a 12 ms e piscava / slower boot animation (30 ms/step) — the panel can't latch 12 ms updates
+- **Erros E1/E2/E3 refeitos**: enviar `0` não apaga o display (fundo espelhado mostra `00` aceso) — agora alterna `88↔11` (contraste máximo de segmentos) codificado pelo **ritmo**: E1 lento, E3 médio, E2 rápido / **E1/E2/E3 reworked**: sending `0` doesn't blank the mirrored display (`00` stays lit) — now alternates `88↔11` (max segment contrast), rate-coded: E1 slow, E3 medium, E2 fast
+- `--threshold` pisca de fato a 2 Hz e `--heartbeat` a 1 Hz (antes era 1 Hz) / threshold really blinks at 2 Hz, heartbeat at 1 Hz (was 1 Hz)
+- Validado em hardware real (Debian VM + passthrough USB): pacote instala limpo, checksum `SHA256SUMS` OK, display responde 42/40/55 / validated on real hardware: clean install, checksum OK, display responds
+
+---
+
 ## Rise Mode Linux Display 0.2.11
 
 Higiene do CI / CI hygiene.

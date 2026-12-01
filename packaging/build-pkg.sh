@@ -6,7 +6,7 @@ set -eu
 ROOT=$(cd "$(dirname "$0")" && pwd)
 PKG_DIR="$ROOT/packaging"
 OUT_DIR="$ROOT/dist/pkg"
-VERSION="0.2.11-1"
+VERSION="0.2.12-1"
 
 mkdir -p "$OUT_DIR"
 
