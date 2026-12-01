@@ -1,4 +1,4 @@
-## Rise Mode Linux Display v0.1.0
+## Rise Mode Linux Display v0.1.1
 
 Daemon Linux para mostrar temperatura da CPU no display 7-segmentos do water cooler **Rise Mode Aura Ice / Husky** via USB HID (VID:AA88 PID:8666).
 
@@ -18,7 +18,7 @@ Linux daemon to show CPU temperature on **Rise Mode Aura Ice / Husky** water coo
 
 - Lê temperatura CPU (Intel `coretemp`, AMD `k10temp`/`zenpower`) — **média dos cores** no Intel / Reads CPU temperature (Intel `coretemp`, AMD `k10temp`/`zenpower`) — **core average** on Intel
 - Envia o report do descritor HID (11 bytes nesta unidade; `--report 24`/`both` para diagnosticar variantes), byte[1] = °C (0-99) / Sends descriptor HID report (11 bytes on this unit; `--report 24`/`both` to diagnose variants), byte[1] = °C (0-99)
-- Binário estático **zero dependências** (musl libc, ~70 KB) / Static binary **zero dependencies** (musl libc, ~70 KB)
+- Binário estático **zero dependências** (musl libc, ~61 KB) / Static binary **zero dependencies** (musl libc, ~61 KB)
 - **Dois modos de instalação**: user (`~/.local/bin` + systemd user) e system (`/usr/bin` + systemd system) / **Two installation modes**: user (`~/.local/bin` + systemd user) and system (`/usr/bin` + systemd system)
 - Alertas visuais: `--threshold 80` (pisca 2Hz) + `--heartbeat` (pisca 1Hz watchdog) / Visual alerts: `--threshold 80` (blinks 2Hz) + `--heartbeat` (blinks 1Hz watchdog)
 - Boot animation: velocímetro 00→99→00 / Boot animation: speedometer 00→99→00
@@ -30,9 +30,11 @@ Linux daemon to show CPU temperature on **Rise Mode Aura Ice / Husky** water coo
 
 | Arquivo / File | Uso / Usage |
 |----------------|-------------|
-| `rise-mode-lcd-x86_64` | **Produção** (static, headless, 70 KB) / **Production** (static, headless, 70 KB) |
-| `rise-mode-lcd-x86_64-debug` | Debug com símbolos (1.6 MB) / Debug with symbols (1.6 MB) |
+| `rise-mode-lcd-x86_64` | **Produção** (static, headless, 61 KB) / **Production** (static, headless, 61 KB) |
+| `rise-mode-lcd-x86_64-debug` | Debug com símbolos (1.5 MB) / Debug with symbols (1.5 MB) |
 | `install.sh` | Instalação 1-linha (binário + udev + systemd user/system) / 1-line installation (binary + udev + systemd user/system) |
+| `rise-mode-lcd_0.1.1-1_amd64.deb` | Pacote Debian/Ubuntu — instala dependências, udev + systemd, inicia serviço / Debian/Ubuntu package — installs deps, udev + systemd, starts service |
+| `rise-mode-lcd-0.1.1-1.x86_64.rpm` | Pacote Fedora/RHEL — instala dependências, udev + systemd, inicia serviço / Fedora/RHEL package — installs deps, udev + systemd, starts service |
 
 ---
 
@@ -64,6 +66,52 @@ For interactive menu: download `install.sh` and run `bash install.sh`.
 > **Manual test:** `--once` pauses daemon for 5s; to be sure, stop before (`systemctl --user stop rise-mode-lcd` or `sudo systemctl stop rise-mode-lcd`). If display doesn't change, test `--report 11`, `--report 24` and `--report both`. On VM without `coretemp`/`k10temp`, daemon blinks `88` (E1); use bare metal for real temperature.
 
 ---
+
+## 📦 Pacotes .deb e .rpm / .deb and .rpm Packages
+
+### Debian/Ubuntu (.deb)
+
+```bash
+# Baixe o pacote .deb da release
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.1.1/rise-mode-lcd_0.1.1-1_amd64.deb -o rise-mode-lcd.deb
+
+# Instale (instala dependências, configura udev + systemd, inicia o serviço)
+sudo dpkg -i rise-mode-lcd.deb
+
+# Se faltar dependência:
+sudo apt-get install -f
+```
+
+### Fedora/RHEL (.rpm)
+
+```bash
+# Baixe o pacote .rpm da release
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.1.1/rise-mode-lcd-0.1.1-1.x86_64.rpm -o rise-mode-lcd.rpm
+
+# Instale (instala dependências, configura udev + systemd, inicia o serviço)
+sudo dnf install -y rise-mode-lcd.rpm
+```
+
+O que os pacotes fazem automaticamente:
+- Instalam o binário em `/usr/bin/rise-mode-lcd-x86_64`
+- Instalam a regra udev em `/etc/udev/rules.d/99-rise-mode-lcd.rules`
+- Instalam o serviço systemd em `/etc/systemd/system/rise-mode-lcd.service`
+- Habilitam e iniciam o serviço no boot
+- Configuram acesso ao dispositivo USB sem root (via udev `TAG+="uaccess"`)
+
+Após instalar, basta fazer logout/login (ou `sudo udevadm trigger`) para o display funcionar sem sudo.
+
+---
+
+## 🛠 Correções (v0.1.1)
+
+- Pacotes .deb e .rpm para instalação via `dpkg -i` / `dnf -i`
+- Dependências automáticas: systemd, udev
+- Pós-instalação configura udev + systemd + inicia serviço
+- Regra udev `TAG+="uaccess"` para acesso ao display sem root
+- Binário reduzido para ~61 KB (remoção de funções de install do C)
+- build-pkg.sh para gerar .deb e .rpm automaticamente
+- Estrutura packaging/ com deb/ e rpm/ prontos para build
 
 ## 🛠 Correções (v0.1.0)
 

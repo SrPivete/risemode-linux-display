@@ -12,10 +12,8 @@ Description: CPU temperature on Rise Mode Aura Ice 7-segment display
  - Temperatura real da CPU (Intel coretemp, AMD k10temp/zenpower)
  - Protocolo HID: report do descritor (11 bytes, byte[1]=temp 0-99°C)
  - Binário estático C11 (musl), zero dependências runtime
- - Serviço systemd (system mode) com auto-restart
+ - Serviço systemd com auto-restart
  - Alertas visuais: threshold (pisca 2Hz) + heartbeat (pisca 1Hz)
- - Animação de boot: velocímetro 00→99→00
- - Erros visuais: pisca 88 em padrões E1/E2/E3
 Depends: systemd, udev
 Homepage: https://github.com/SrPivete/risemode-linux-display
 License: MIT

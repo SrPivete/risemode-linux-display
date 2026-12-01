@@ -1,6 +1,4 @@
 #!/bin/sh
-# postinst - executado após instalação do pacote
-
 set -e
 
 BIN_PATH="/usr/bin/rise-mode-lcd-x86_64"
@@ -11,7 +9,7 @@ UDEV_RULE="/etc/udev/rules.d/99-rise-mode-lcd.rules"
 # 1. Garante permissões do binário
 chmod 755 "$BIN_PATH"
 
-# 2. Instala regra udev
+# 2. Instala regra udev para acesso ao display sem root
 cat > "$UDEV_RULE" <<'UDEV_EOF'
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="aa88", ATTRS{idProduct}=="8666", TAG+="uaccess"
 UDEV_EOF
@@ -38,11 +36,20 @@ udevadm control --reload-rules
 udevadm trigger --subsystem-match=hidraw
 
 # 5. Habilita e inicia o serviço
-systemctl enable rise-mode-lcd.service
-systemctl restart rise-mode-lcd.service
+systemctl enable rise-mode-lcd.service 2>/dev/null || true
+systemctl restart rise-mode-lcd.service 2>/dev/null || true
 
-echo "rise-mode-lcd instalado e iniciado com sucesso."
-echo "Verifique status: systemctl status rise-mode-lcd"
-echo "Teste manual: $BIN_PATH --temp 42 --once"
+echo "=============================================="
+echo "  Rise Mode Linux Display instalado com sucesso!"
+echo "=============================================="
+echo ""
+echo "  Binário:   $BIN_PATH"
+echo "  Serviço:   systemctl status rise-mode-lcd"
+echo "  Teste:     $BIN_PATH --temp 42 --once"
+echo "  Sinais:    /dev/hidraw* (aa88:8666)"
+echo ""
+echo "  Se o display não aparecer, faça logout/login"
+echo "  para aplicar a regra udev de acesso ao USB."
+echo "=============================================="
 
 exit 0

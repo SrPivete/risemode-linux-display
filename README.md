@@ -100,21 +100,59 @@ bash install.sh
 O menu permite instalar, atualizar, desinstalar, diagnosticar, testar a temperatura e ligar/desligar o auto-start.
 The menu allows installing, updating, uninstalling, diagnosing, testing temperature, and enabling/disabling auto-start.
 
+### Pacotes .deb e .rpm / .deb and .rpm packages
+
+#### Debian/Ubuntu (.deb)
+
+```bash
+# Baixe o pacote .deb da release
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.1.1/rise-mode-lcd_0.1.1-1_amd64.deb -o rise-mode-lcd.deb
+
+# Instale (instala dependências, configura udev + systemd, inicia o serviço)
+sudo dpkg -i rise-mode-lcd.deb
+
+# Se faltar dependência:
+sudo apt-get install -f
+```
+
+#### Fedora/RHEL (.rpm)
+
+```bash
+# Baixe o pacote .rpm da release
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.1.1/rise-mode-lcd-0.1.1-1.x86_64.rpm -o rise-mode-lcd.rpm
+
+# Instale (instala dependências, configura udev + systemd, inicia o serviço)
+sudo dnf install -y rise-mode-lcd.rpm
+```
+
+O que os pacotes fazem automaticamente:
+- Instalam o binário em `/usr/bin/rise-mode-lcd-x86_64`
+- Instalam a regra udev em `/etc/udev/rules.d/99-rise-mode-lcd.rules`
+- Instalam o serviço systemd em `/etc/systemd/system/rise-mode-lcd.service`
+- Habilitam e iniciam o serviço no boot
+- Configuram acesso ao dispositivo USB sem root (via udev `TAG+="uaccess"`)
+
+Após instalar, basta fazer logout/login (ou `sudo udevadm trigger`) para o display funcionar sem sudo.
+
 > **VM x bare metal:** o passthrough USB permite testar o display na VM com `--temp`, mas a VM normalmente não expõe `coretemp`/`k10temp` (o `--probe` mostra só `AC`). Para ler a temperatura real da CPU, use **bare metal**.
 > **VM vs bare metal:** USB passthrough allows testing display on VM with `--temp`, but VM normally doesn't expose `coretemp`/`k10temp` (`--probe` shows only `AC`). To read real CPU temperature, use **bare metal**.
 
 ---
 
-## 📦 Release v0.1.0
+## 📦 Release v0.1.1
 
 | Asset | Descrição / Description |
 |-------|-------------------------|
-| `rise-mode-lcd-x86_64` | **Produção** — estático, headless, ~70 KB |
-| `rise-mode-lcd-x86_64-debug` | Debug — símbolos, ~1.6 MB |
+| `rise-mode-lcd-x86_64` | **Produção** — estático, headless, ~61 KB |
+| `rise-mode-lcd-x86_64-debug` | Debug — símbolos, ~1.5 MB |
 | `install.sh` | Instalador universal (Debian/Ubuntu/Fedora/Arch/openSUSE) |
-| `rise-mode-lcd-x86_64` | **Production** — static, headless, ~70 KB |
-| `rise-mode-lcd-x86_64-debug` | Debug — symbols, ~1.6 MB |
+| `rise-mode-lcd_0.1.1-1_amd64.deb` | Pacote Debian/Ubuntu — instala dependências, udev + systemd |
+| `rise-mode-lcd-0.1.1-1.x86_64.rpm` | Pacote Fedora/RHEL — instala dependências, udev + systemd |
+| `rise-mode-lcd-x86_64` | **Production** — static, headless, ~61 KB |
+| `rise-mode-lcd-x86_64-debug` | Debug — symbols, ~1.5 MB |
 | `install.sh` | Universal installer (Debian/Ubuntu/Fedora/Arch/openSUSE) |
+| `rise-mode-lcd_0.1.1-1_amd64.deb` | Debian/Ubuntu package — installs deps, udev + systemd |
+| `rise-mode-lcd-0.1.1-1.x86_64.rpm` | Fedora/RHEL package — installs deps, udev + systemd |
 
 ---
 

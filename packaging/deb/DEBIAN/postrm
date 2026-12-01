@@ -1,6 +1,4 @@
 #!/bin/sh
-# postrm - executado após remoção do pacote
-
 set -e
 
 UDEV_RULE="/etc/udev/rules.d/99-rise-mode-lcd.rules"

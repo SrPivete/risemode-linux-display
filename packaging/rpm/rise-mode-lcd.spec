@@ -5,6 +5,8 @@ Summary:        CPU temperature on Rise Mode Aura Ice 7-segment display
 License:        MIT
 URL:            https://github.com/SrPivete/risemode-linux-display
 Source0:        rise-mode-lcd-x86_64
+Source1:        rise-mode-lcd.service
+Source2:        99-rise-mode-lcd.rules
 BuildArch:      x86_64
 
 Requires:       systemd, udev
@@ -17,10 +19,10 @@ Linux daemon to show CPU temperature on the Rise Mode Aura Ice / Husky
 water cooler 7-segment display via USB HID.
 
 %prep
-echo "Using prebuilt binary"
+echo "Using prebuilt binaries and config files"
 
 %build
-echo "Binary already built"
+echo "Binaries already built"
 
 %install
 mkdir -p %{buildroot}%{_bindir}

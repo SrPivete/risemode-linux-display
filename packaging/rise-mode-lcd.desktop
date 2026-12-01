@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Rise Mode LCD
-Comment=CPU temperature on the Rise Mode Aura Ice display
-Exec=rise-mode-lcd
-Icon=rise-mode-lcd
-Terminal=false
-StartupNotify=false
-Categories=Utility;System;

@@ -1,11 +1,9 @@
 #!/bin/sh
-# prerm - executado antes de remover o pacote
-
 set -e
 
 SERVICE_NAME="rise-mode-lcd.service"
 
-# Para e desabilita o serviço
+# Para e desabilita o serviço antes de remover
 systemctl stop rise-mode-lcd.service 2>/dev/null || true
 systemctl disable rise-mode-lcd.service 2>/dev/null || true
 
