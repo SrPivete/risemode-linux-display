@@ -150,27 +150,34 @@ download_release() {
 }
 
 compile_source() {
-    local src logfile tmpbin
+    local tmpdir src logfile tmpbin
     install_build_deps || return 1
-    src=$(mktemp) || return 1
-    logfile=$(mktemp) || { rm -f "$src"; return 1; }
+    tmpdir=$(mktemp -d) || return 1
+    src="$tmpdir/main.c"
+    logfile="$tmpdir/build.log"
     tmpbin="$BIN_DIR/.$BIN.build"
 
     log "Baixando código-fonte..."
     if ! fetch "$RAW_URL/src/main.c" "$src"; then
-        rm -f "$src" "$logfile"
+        rm -rf "$tmpdir"
         err "Não foi possível baixar src/main.c"
+        return 1
+    fi
+    if ! grep -q 'int main' "$src" 2>/dev/null; then
+        rm -rf "$tmpdir"
+        err "O download de src/main.c não parece ser código C."
         return 1
     fi
 
     log "Compilando (isso leva alguns segundos)..."
-    if ! cc -O2 -Wall -Wextra -o "$tmpbin" "$src" 2>"$logfile"; then
+    if ! cc -std=c11 -O2 -Wall -Wextra -o "$tmpbin" "$src" 2>"$logfile"; then
         err "Falha na compilação:"
         tail -n 15 "$logfile" >&2
-        rm -f "$src" "$logfile" "$tmpbin"
+        rm -rf "$tmpdir"
+        rm -f "$tmpbin"
         return 1
     fi
-    rm -f "$src" "$logfile"
+    rm -rf "$tmpdir"
     chmod +x "$tmpbin"
     mv -f "$tmpbin" "$BIN_PATH"
     log "Binário compilado em $BIN_PATH"
