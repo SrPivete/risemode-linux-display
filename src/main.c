@@ -263,28 +263,12 @@ static int read_cpu_temp(float *out)
 }
 
 /* ---------- Blink patterns ----------
-   O fundo do display é LED espelhado: enviar 0 não apaga (mostra 00, 12
-   segmentos acesos ~ 88). Então os erros alternam 88<->11 (contraste
-   máximo de segmentos) e são codificados pelo RITMO do pisca:
-   E1 lento (sensor), E2 rápido (USB), E3 médio (temp inválida). */
-static void blink_pattern(int fd, int sz, int id, int mode, int code)
-{
-    int us = code==1 ? 500000 : (code==2 ? 125000 : 250000);
-    for(int i=0;i<1000000/(2*us) && !g_shutdown;i++){
-        send_temp(fd,sz,id,88,mode);  usleep(us);
-        send_temp(fd,sz,id,11,mode);  usleep(us);
-    }
-}
-
-/* pisca temp<->0 a hz Hz (threshold=2Hz, heartbeat=1Hz), por ~1s */
-static void blink_value(int fd, int sz, int id, int mode, int temp, int hz)
-{
-    int half = 500000/hz;
-    for(int i=0;i<2*hz && !g_shutdown;i++){
-        send_temp(fd,sz,id,temp,mode); usleep(half);
-        send_temp(fd,sz,id,0,mode);    usleep(half);
-    }
-}
+   O painel faz latch a ~1 Hz (hardware, confirmado em teste real): frames
+   mais rápidos que isso "brigam" com o refresh do próprio display. Tudo
+   alterna 1x por iteração do loop (1s). Erros usam 88<->11 (contraste
+   máximo — enviar 0 não apaga o painel espelhado) e se distinguem pelo
+   ritmo: E1 troca a cada 1s, E2 a cada 2s, E3 a cada 3s. O código exato
+   sai no --probe/journal. */
 
 /* ---------- Probe ---------- */
 static void do_probe(int report_mode)
@@ -334,7 +318,7 @@ int main(int argc,char **argv)
     if(probe){do_probe(report_mode);return 0;}
 
     char dev[PATH_MAX]; struct hid_desc hd; find_hidraw(forced_dev,dev,sizeof dev,&hd);
-    int sz=hd.out_len?hd.out_len:REPORT_SIZE, fd=-1;
+    int sz=hd.out_len?hd.out_len:REPORT_SIZE, fd=-1; unsigned long iter=0;
 
     if(once){
         int temp=forced_temp>=0?forced_temp:0; float t;
@@ -352,19 +336,21 @@ int main(int argc,char **argv)
         if(fd<0&&dev[0])fd=open_hidraw(dev);
         if(fd<0&&!dev[0])find_hidraw(forced_dev,dev,sizeof dev,&hd);
 
-        int temp=0, code=0; float t;
+        int temp=0, code=0, show; float t;
         if(forced_temp>=0)temp=forced_temp;
         else if(read_cpu_temp(&t)==0)temp=(int)(t+0.5f);
         else code=1;
         if(!code&&fd<0)code=2;
         if(!code&&(temp<0||temp>120))code=3;
 
+        if(code) show = ((unsigned long)iter/code)%2 ? 11 : 88;   /* E1:1s E2:2s E3:3s */
+        else if((threshold>=0&&temp>=threshold)||heartbeat) show = (iter%2)?0:temp;
+        else show = temp;
+
         if(fd>=0&&!test_active()){
-            if(code)blink_pattern(fd,sz,hd.out_id,report_mode,code);
-            else if(threshold>=0&&temp>=threshold)blink_value(fd,sz,hd.out_id,report_mode,temp,2);
-            else if(heartbeat)blink_value(fd,sz,hd.out_id,report_mode,temp,1);
-            else if(send_temp(fd,sz,hd.out_id,temp,report_mode)<0){close(fd);fd=-1;dev[0]=0;}
+            if(send_temp(fd,sz,hd.out_id,show,report_mode)<0){close(fd);fd=-1;dev[0]=0;}
         }
+        iter++;
 
         struct timespec ts={interval/1000,(long)(interval%1000)*1000000L};
         while(nanosleep(&ts,&ts)==-1 && errno==EINTR && !g_shutdown);

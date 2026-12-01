@@ -18,8 +18,8 @@ This project was born from **reverse engineering** of the official Windows softw
 - **HID protocol**: sends the descriptor report (11 bytes on this unit, byte 1 = temperature); `--report 24`/`both` to diagnose variants — device `0xAA88:0x8666` (0-99 °C)
 - **Zero runtime dependencies**: static C11 binary (musl), no GTK, no tray
 - **Two installation modes**: user (`~/.local/bin` + systemd user) and system (`/usr/bin` + systemd system)
-- **Visual alerts**: `--threshold 80` blinks at 2 Hz past the limit; `--heartbeat` blinks 1 Hz as a watchdog
-- **Display errors**: alternates `88↔11` (max contrast on the mirrored background) rate-coded — **E1** slow (missing sensor), **E2** fast (missing USB), **E3** medium (invalid temperature)
+- **Visual alerts**: `--threshold 80` and `--heartbeat` blink by alternating temp↔0 every 1s
+- **Display errors**: alternates `88↔11` (max contrast; the panel latches at ~1 Hz) with a rate per error — **E1** toggles every 1s (missing sensor), **E2** every 2s (missing USB), **E3** every 3s (invalid temperature); the exact code shows in `--probe`/journal
 - **1-command installation**, with fallback that compiles the source if the release doesn't exist
 
 ## 🚀 Installation
@@ -61,7 +61,7 @@ The menu allows installing, updating, uninstalling, diagnosing, testing the temp
 #### Debian/Ubuntu (.deb)
 
 ```bash
-curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.2.13/rise-mode-lcd_0.2.13-1_amd64.deb -o rise-mode-lcd.deb
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.2.14/rise-mode-lcd_0.2.14-1_amd64.deb -o rise-mode-lcd.deb
 sudo dpkg -i rise-mode-lcd.deb
 sudo apt-get install -f   # if a dependency is missing
 ```
@@ -69,7 +69,7 @@ sudo apt-get install -f   # if a dependency is missing
 #### Fedora/RHEL (.rpm)
 
 ```bash
-curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.2.13/rise-mode-lcd-0.2.13-1.x86_64.rpm -o rise-mode-lcd.rpm
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.2.14/rise-mode-lcd-0.2.14-1.x86_64.rpm -o rise-mode-lcd.rpm
 sudo dnf install -y rise-mode-lcd.rpm
 ```
 
