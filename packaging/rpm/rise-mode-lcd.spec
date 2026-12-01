@@ -1,5 +1,5 @@
 Name:           rise-mode-lcd
-Version:        0.2.9
+Version:        0.2.10
 Release:        1%{?dist}
 Summary:        CPU temperature on Rise Mode Aura Ice 7-segment display
 License:        MIT
@@ -25,15 +25,13 @@ echo "Using prebuilt binaries and config files"
 echo "Binaries already built"
 
 %install
-mkdir -p %{buildroot}%{_bindir}
-mkdir -p %{buildroot}%{_unitdir}
-mkdir -p %{buildroot}%{_udevrulesdir}
+mkdir -p %{buildroot}/usr/bin
+mkdir -p %{buildroot}/usr/lib/systemd/system
+mkdir -p %{buildroot}/usr/lib/udev/rules.d
 
-install -m 0755 %{SOURCE0} %{buildroot}%{_bindir}/rise-mode-lcd-x86_64
-
-install -m 0644 -D %{SOURCE1} %{buildroot}%{_unitdir}/rise-mode-lcd.service
-
-install -m 0644 -D %{SOURCE2} %{buildroot}%{_udevrulesdir}/99-rise-mode-lcd.rules
+install -m 0755 %{SOURCE0} %{buildroot}/usr/bin/rise-mode-lcd-x86_64
+install -m 0644 %{SOURCE1} %{buildroot}/usr/lib/systemd/system/rise-mode-lcd.service
+install -m 0644 %{SOURCE2} %{buildroot}/usr/lib/udev/rules.d/99-rise-mode-lcd.rules
 
 %post
 systemctl daemon-reload
@@ -51,9 +49,9 @@ systemctl daemon-reload 2>/dev/null || true
 udevadm control --reload-rules 2>/dev/null || true
 
 %files
-%{_bindir}/rise-mode-lcd-x86_64
-%{_unitdir}/rise-mode-lcd.service
-%{_udevrulesdir}/99-rise-mode-lcd.rules
+/usr/bin/rise-mode-lcd-x86_64
+/usr/lib/systemd/system/rise-mode-lcd.service
+/usr/lib/udev/rules.d/99-rise-mode-lcd.rules
 
 %changelog
 * Tue Dec 01 2026 SrPivete <pivete@users.noreply.github.com> - 0.1.1-1

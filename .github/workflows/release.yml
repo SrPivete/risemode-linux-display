@@ -57,6 +57,7 @@ jobs:
             --define "_rpmdir $PWD" \
             --define "_srcrpmdir $PWD" \
             packaging/rpm/rise-mode-lcd.spec > rpm.log 2>&1 || echo "rpm build falhou (não crítico)"
+          cat rpm.log 2>/dev/null || true
           rm -f packaging/rpm/rise-mode-lcd-x86_64
           ls -la x86_64/*.rpm 2>/dev/null || echo "sem .rpm gerado"
 
