@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install.sh — Rise Mode Linux Display v1.0.0
+# install.sh — Rise Mode Linux Display v1.0.1
 #
 # Auto:      curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | bash
 # Menu:      git clone https://github.com/SrPivete/risemode-linux-display && cd risemode-linux-display && ./install.sh
@@ -76,14 +76,15 @@ fetch() {
 
 fetch_source() {
     # O raw pode ficar em cache por alguns minutos; a API entrega o commit atual.
-    if fetch "$RAW_URL/src/main.c" "$1" 2>/dev/null && grep -q 'int main' "$1"; then
-        return 0
+    if command -v curl >/dev/null 2>&1; then
+        if curl -fsSL --connect-timeout 15 \
+            -H "Accept: application/vnd.github.raw" \
+            "https://api.github.com/repos/$REPO/contents/src/main.c" -o "$1" 2>/dev/null \
+            && grep -q 'int main' "$1"; then
+            return 0
+        fi
     fi
-    command -v curl >/dev/null 2>&1 || return 1
-    curl -fsSL --connect-timeout 15 \
-        -H "Accept: application/vnd.github.raw" \
-        "https://api.github.com/repos/$REPO/contents/src/main.c" -o "$1" 2>/dev/null \
-        && grep -q 'int main' "$1"
+    fetch "$RAW_URL/src/main.c" "$1" 2>/dev/null && grep -q 'int main' "$1"
 }
 
 is_elf() {
