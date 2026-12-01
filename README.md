@@ -64,11 +64,11 @@ O menu permite instalar, atualizar, desinstalar, diagnosticar, testar a temperat
 
 ---
 
-## 📦 Release v1.0.2
+## 📦 Release v0.1.0
 
 | Asset | Descrição |
 |-------|-----------|
-| `rise-mode-lcd-x86_64` | **Produção** — estático, headless, ~68 KB |
+| `rise-mode-lcd-x86_64` | **Produção** — estático, headless, ~70 KB |
 | `rise-mode-lcd-x86_64-debug` | Debug — símbolos, ~1.6 MB |
 | `install.sh` | Instalador universal (Debian/Ubuntu/Fedora/Arch/openSUSE) |
 
