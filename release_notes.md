@@ -1,3 +1,17 @@
+## Rise Mode Linux Display 0.2.9
+
+Documentação, empacotamento Fedora e integridade / Documentation, Fedora packaging and integrity.
+
+### 🛠 Novidades / What's new (0.2.9)
+
+- **Novo: pacote .rpm para Fedora/RHEL** gerado automaticamente no CI / **New: .rpm package for Fedora/RHEL** built automatically on CI
+- Workflow publica `SHA256SUMS` com os checksums de todos os assets — o `install.sh` verifica a integridade do binário baixado / Workflow publishes `SHA256SUMS` with all asset checksums — `install.sh` verifies the downloaded binary
+- README dividido: [Português](README.md) (principal) + [English](README.en.md) / README split: Portuguese (main) + English
+- LICENSE com copyright real (antes era template com placeholders) / LICENSE with real copyright (was a template with placeholders)
+- Documentação reorganizada, sem duplicação bilíngue intercalada / Documentation reorganized, no interleaved bilingual duplication
+
+---
+
 ## Rise Mode Linux Display 0.2.8
 
 Release de correções da auditoria de código (segurança e robustez).
