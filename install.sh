@@ -82,6 +82,25 @@ fetch() {
     fi
 }
 
+fetch_source() {
+    # A API entrega o conteúdo sem o cache do raw.githubusercontent.com.
+    if command -v curl >/dev/null 2>&1; then
+        if curl -fsSL --connect-timeout 15 \
+            -H "Accept: application/vnd.github.raw" \
+            "https://api.github.com/repos/$REPO/contents/src/main.c" -o "$1" 2>/dev/null \
+            && grep -q 'int main' "$1" 2>/dev/null; then
+            return 0
+        fi
+    elif command -v wget >/dev/null 2>&1; then
+        if wget -q --timeout=20 --header="Accept: application/vnd.github.raw" \
+            -O "$1" "https://api.github.com/repos/$REPO/contents/src/main.c" 2>/dev/null \
+            && grep -q 'int main' "$1" 2>/dev/null; then
+            return 0
+        fi
+    fi
+    fetch "$RAW_URL/src/main.c" "$1"
+}
+
 is_elf() {
     [[ -s "$1" ]] || return 1
     [[ "$(head -c 4 "$1" 2>/dev/null | od -An -tx1 | tr -d ' \n')" == "7f454c46" ]]
@@ -100,8 +119,16 @@ pause() {
 # BINÁRIO
 # ============================================================
 
+find_cc() {
+    if [[ -n "${CC:-}" ]] && command -v "$CC" >/dev/null 2>&1; then
+        printf '%s' "$CC"
+        return 0
+    fi
+    command -v cc || command -v gcc || command -v clang
+}
+
 install_build_deps() {
-    if command -v cc >/dev/null 2>&1; then
+    if find_cc >/dev/null 2>&1; then
         return 0
     fi
     local distro
@@ -128,20 +155,19 @@ install_build_deps() {
             return 1
             ;;
     esac
-    command -v cc >/dev/null 2>&1
+    find_cc >/dev/null 2>&1
 }
 
 download_release() {
     local tmp="$BIN_DIR/.$BIN.download"
     mkdir -p "$BIN_DIR"
     log "Baixando binário da release..."
-    if ! fetch "$RELEASE_URL/$BIN" "$tmp"; then
+    if ! fetch "$RELEASE_URL/$BIN" "$tmp" 2>/dev/null; then
         rm -f "$tmp"
         return 1
     fi
     if ! is_elf "$tmp"; then
         rm -f "$tmp"
-        warn "Release ainda não publicada (download inválido)."
         return 1
     fi
     chmod +x "$tmp"
@@ -150,27 +176,38 @@ download_release() {
 }
 
 compile_source() {
-    local tmpdir src logfile tmpbin
+    local tmpdir src logfile tmpbin compiler self_dir
     install_build_deps || return 1
+    compiler=$(find_cc) || { err "Nenhum compilador C encontrado."; return 1; }
     tmpdir=$(mktemp -d) || return 1
     src="$tmpdir/main.c"
     logfile="$tmpdir/build.log"
     tmpbin="$BIN_DIR/.$BIN.build"
 
-    log "Baixando código-fonte..."
-    if ! fetch "$RAW_URL/src/main.c" "$src"; then
-        rm -rf "$tmpdir"
-        err "Não foi possível baixar src/main.c"
-        return 1
+    # Quem clonou o repositório compila o fonte local (sem depender do raw).
+    self_dir=""
+    if [[ -f "$0" ]]; then
+        self_dir=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
+    fi
+    if [[ -n "$self_dir" && -f "$self_dir/src/main.c" ]]; then
+        log "Usando src/main.c local..."
+        cp "$self_dir/src/main.c" "$src"
+    else
+        log "Baixando código-fonte..."
+        if ! fetch_source "$src"; then
+            rm -rf "$tmpdir"
+            err "Não foi possível baixar src/main.c"
+            return 1
+        fi
     fi
     if ! grep -q 'int main' "$src" 2>/dev/null; then
         rm -rf "$tmpdir"
-        err "O download de src/main.c não parece ser código C."
+        err "O arquivo de código não parece ser um main.c válido."
         return 1
     fi
 
     log "Compilando (isso leva alguns segundos)..."
-    if ! cc -std=c11 -O2 -Wall -Wextra -o "$tmpbin" "$src" 2>"$logfile"; then
+    if ! "$compiler" -std=c11 -O2 -Wall -Wextra -o "$tmpbin" "$src" 2>"$logfile"; then
         err "Falha na compilação:"
         tail -n 15 "$logfile" >&2
         rm -rf "$tmpdir"
@@ -188,7 +225,7 @@ install_binary() {
     if download_release; then
         return 0
     fi
-    warn "Compilando a partir do código-fonte..."
+    warn "Release indisponível; compilando do código-fonte..."
     compile_source
 }
 

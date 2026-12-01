@@ -20,7 +20,7 @@ Daemon Linux para mostrar a temperatura da CPU no display 7-segmentos do water c
 - **Serviço systemd de usuário**: inicia no login, reinicia sozinho e escreve no `journalctl`.
 - **Alertas visuais**: `--threshold 80` pisca quando a CPU passa do limite; `--heartbeat` pisca 1 Hz como watchdog.
 - **Animação de boot**: velocímetro 00→99→00 ao iniciar.
-- **Códigos de erro no display**: E1 = sensor ausente, E2 = USB ausente, E3 = temperatura inválida.
+- **Erros visuais**: display pisca `88` em padrões E1/E2/E3 (sensor ausente, USB ausente, temperatura inválida).
 - **Instalação em 1 comando**, com fallback que compila o código-fonte se a release ainda não existir.
 
 ---
@@ -52,6 +52,30 @@ cd risemode-linux-display
 
 O menu permite instalar, atualizar, desinstalar, diagnosticar, testar a temperatura e ligar/desligar o auto-start.
 
+### Fedora (bare metal)
+
+O mesmo instalador serve para Fedora. Os dois modos:
+
+```bash
+# automático
+curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | bash
+
+# interativo (baixa e abre o menu)
+curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh -o install.sh
+bash install.sh
+```
+
+O binário da release é estático e não precisa de gcc. Se a release ainda não tiver asset, o instalador roda `sudo dnf install -y gcc glibc-devel` e compila na hora.
+
+Confira o hardware:
+
+```bash
+lsusb | grep -i aa88:8666
+lsmod | grep -E 'coretemp|k10temp'
+```
+
+> **VM x bare metal:** o passthrough USB permite testar o display na VM com `--temp`, mas a VM normalmente não expõe `coretemp`/`k10temp` (o `--probe` mostra só `AC`). Para ler a temperatura real da CPU, use **bare metal**.
+
 ### Manual
 
 ```bash
@@ -67,7 +91,7 @@ chmod +x ~/.local/bin/rise-mode-lcd-x86_64
 ~/.local/bin/rise-mode-lcd-x86_64 --temp 42 --once
 ```
 
-> **Testado em:** Debian 13, Ubuntu 22.04+, Fedora 38+, Arch Linux (kernel 6.x).
+> **Testado em:** Debian 13 (VM com passthrough USB). Alvo: Ubuntu 22.04+, Fedora 38+, Arch Linux (kernel 6.x).
 
 ---
 
@@ -85,7 +109,10 @@ chmod +x ~/.local/bin/rise-mode-lcd-x86_64
 
 ```bash
 # Teste rápido (valor fixo 42°C)
-sudo ~/.local/bin/rise-mode-lcd-x86_64 --temp 42 --once
+# O --once pausa o daemon por 5s; para garantir, pare o serviço antes.
+systemctl --user stop rise-mode-lcd
+~/.local/bin/rise-mode-lcd-x86_64 --temp 42 --once
+systemctl --user start rise-mode-lcd
 
 # Diagnóstico de sensores e hidraw
 ~/.local/bin/rise-mode-lcd-x86_64 --probe
@@ -158,7 +185,8 @@ Verifica:
 - Linux com suporte a `hidraw` (kernel 4.x+);
 - `coretemp` (Intel) ou `k10temp` (AMD) carregado;
 - systemd para o serviço de usuário (sem systemd, o instalador usa `.desktop` de autostart);
-- regra udev instalada para acessar o dispositivo sem root.
+- regra udev instalada para acessar o dispositivo sem root;
+- `usbutils` opcional (comando `lsusb`) para o diagnóstico no Fedora minimal.
 
 ---
 
@@ -168,8 +196,11 @@ Verifica:
 |----------|---------|
 | `device not found` | Feche o app da Rise Mode no Windows antes do passthrough da VM. Confira `lsusb` e `ls /dev/hidraw*` |
 | `Permission denied` | Rode o instalador e faça logout/login para aplicar a regra udev; para testar na hora, use `sudo ... --once` |
-| `no CPU temperature sensor found` | `sudo modprobe coretemp` (Intel) ou `sudo modprobe k10temp` (AMD). Em VM use `--temp` |
-| Display não muda | Rode `--probe`, confira `out=24`. Se houver dois nós hidraw, force com `--device` |
+| `no CPU temperature sensor found` | `sudo modprobe coretemp` (Intel) ou `sudo modprobe k10temp` (AMD). Em VM use `--temp` só para testar o display |
+| Display fica em 0 | O daemon reescreve a cada 1s. O binário novo faz o `--once` pausar o daemon por 5s; se ainda ficar, pare com `systemctl --user stop rise-mode-lcd`. Em VM sem sensor, o daemon pisca `88` de propósito (E1) |
+| `--probe` mostra `out=11` | É o tamanho do descritor HID desta unidade. O app envia o report de 24 bytes do protocolo **e** o tamanho do descritor a cada atualização |
+| Display não muda | Rode `--probe`; se houver dois nós hidraw, force com `--device`. Confira também se o daemon não está sobrescrevendo |
+| Fedora não mostra sensor | `sudo modprobe coretemp` (Intel) ou `k10temp` (AMD); confira `cat /sys/class/hwmon/hwmon*/name` |
 | OpenRGB conflita | Feche o OpenRGB ou configure-o para ignorar o dispositivo |
 | `linha 1: Not: comando não encontrado` | Instalador antigo baixou a página 404 da release. Use o `install.sh` atual, que valida o ELF e compila se preciso |
 | Serviço antigo com `--tray` | Rode `./install.sh install` novamente; o instalador reescreve a unit |

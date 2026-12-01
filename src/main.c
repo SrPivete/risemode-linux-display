@@ -146,10 +146,36 @@ static int open_hidraw(const char *dev)
 
 static int send_temp(int fd, int sz, int id, int temp)
 {
-    if(sz<=0||sz>REPORT_SIZE)return -1;
     if(temp<0)temp=0; if(temp>99)temp=99;
     uint8_t buf[REPORT_SIZE]={0}; buf[0]=(uint8_t)id; buf[1]=(uint8_t)temp;
-    return write(fd,buf,sz)==sz?0:-1;
+    /* O protocolo reverso usa 24 bytes, mas o descritor desta unidade anuncia
+       11. Enviamos os dois formatos (os 11 primeiros bytes são iguais) para
+       funcionar tanto no firmware original quanto em variantes. */
+    int ok=0; ssize_t n=write(fd,buf,REPORT_SIZE);
+    if(n==REPORT_SIZE)ok=1;
+    if(sz>0&&sz<REPORT_SIZE){ n=write(fd,buf,sz); if(n==sz)ok=1; }
+    return ok?0:-1;
+}
+
+/* Um --once avisa o daemon para não sobrescrever o valor de teste por 5s. */
+static void test_lock_path(char *p, size_t n)
+{
+    snprintf(p,n,"/tmp/rise-mode-lcd-%u.test",(unsigned)getuid());
+}
+
+static void mark_test(void)
+{
+    char p[PATH_MAX]; test_lock_path(p,sizeof p);
+    int fd=open(p,O_WRONLY|O_CREAT|O_TRUNC,0600);
+    if(fd>=0){ if(write(fd,"1",1)<0){} close(fd); }
+}
+
+static int test_active(void)
+{
+    char p[PATH_MAX]; struct stat st;
+    test_lock_path(p,sizeof p);
+    if(stat(p,&st)!=0)return 0;
+    return time(NULL)-st.st_mtime<5;
 }
 
 /* ---------- CPU temperature ---------- */
@@ -212,17 +238,18 @@ static void boot_anim(int fd, int sz, int id)
 }
 
 /* ---------- Error blink patterns ---------- */
-static int blink_err(int code, int temp)
+static int blink_err(int code)
 {
     static int phase=0, step=0; time_t now=time(NULL); static time_t last=0;
-    if(now==last)return temp; last=now;
+    if(now==last)return 0; last=now;
+    const int on=88;
     /* patterns per second */
     if(code==1){ /* E1: 1 long pulse */
-        return (phase++%4<2)?temp:0;
+        return (phase++%4<2)?on:0;
     }else if(code==2){ /* E2: 2 short */
-        return (step++%8<1||(step%8>2&&step%8<3))?temp:0;
+        return (step++%8<1||(step%8>2&&step%8<3))?on:0;
     }else{ /* E3: 3 short */
-        return (step++%12<1||(step%12>2&&step%12<3)||(step%12>4&&step%12<5))?temp:0;
+        return (step++%12<1||(step%12>2&&step%12<3)||(step%12>4&&step%12<5))?on:0;
     }
 }
 
@@ -274,7 +301,7 @@ static void do_probe(void)
         snprintf(sys,sizeof sys,"/sys/class/hidraw/%s",e->d_name); snprintf(p,sizeof p,"%s/device/uevent",sys);
         if(read_file(p,ue,sizeof ue)<0)continue; h=strstr(ue,"HID_ID="); if(!h||sscanf(h+7,"%x:%x:%x",&bus,&vid,&pid)!=3)continue;
         if(vid==VID&&pid==PID){char dv[PATH_MAX]; struct hid_desc hd; get_hid_info(sys,dv,sizeof dv,&hd);
-            printf("  %-14s %04x:%04x  out=%d  <-- match\n",dv,vid,pid,hd.out_len);}
+            printf("  %-14s %04x:%04x  desc=%d id=%d envio=%d  <-- match\n",dv,vid,pid,hd.out_len,hd.out_id,REPORT_SIZE);}
         else printf("  /dev/%-9s %04x:%04x\n",e->d_name,vid,pid);
     } closedir(d);
 }
@@ -310,7 +337,7 @@ int main(int argc,char **argv)
         else if(forced_temp<0)temp=(int)(t+0.5f);
         if(!dev[0])return log_msg("device not found"),1;
         fd=open_hidraw(dev); if(fd<0)return log_msg("open %s: %s",dev,strerror(errno)),1;
-        int r=send_temp(fd,sz,hd.out_id,temp); if(r)log_msg("write failed"); else printf("%s: %d C\n",dev,temp);
+        int r=send_temp(fd,sz,hd.out_id,temp); if(r)log_msg("write failed"); else{mark_test();printf("%s: %d C\n",dev,temp);}
         close(fd); return r;
     }
 
@@ -318,20 +345,21 @@ int main(int argc,char **argv)
 
     for(;;){
         int temp=0; float t;
+        err=0;
         if(forced_temp>=0)temp=forced_temp;
         else if(read_cpu_temp(&t)==0)temp=(int)(t+0.5f);
         else{err=1;temp=0;}
 
-        if(err){temp=blink_err(1,temp);}
-        else if(!dev[0]||fd<0){err=2;temp=blink_err(2,temp);}
-        else if(temp<0||temp>120){err=3;temp=blink_err(3,temp);}
+        if(err){temp=blink_err(1);}
+        else if(!dev[0]||fd<0){err=2;temp=blink_err(2);}
+        else if(temp<0||temp>120){err=3;temp=blink_err(3);}
         else err=0;
 
         if(threshold>=0&&temp>=threshold&&!err){time_t n=time(NULL); if(n!=last_blink){blink=!blink;last_blink=n;} if(blink)temp=0;}
         else if(heartbeat&&!err){time_t n=time(NULL); if(n!=last_blink){blink=!blink;last_blink=n;} if(blink)temp=0;}
 
         if(fd<0){if(dev[0]){fd=open_hidraw(dev); if(fd<0)fd=-1;}}
-        if(fd>=0){if(send_temp(fd,sz,hd.out_id,temp)<0){close(fd);fd=-1;dev[0]=0;}}
+        if(fd>=0){if(!test_active()&&send_temp(fd,sz,hd.out_id,temp)<0){close(fd);fd=-1;dev[0]=0;}}
         else if(!dev[0])find_hidraw(forced_dev,dev,sizeof dev,&hd);
 
         struct timespec ts={interval/1000,(long)(interval%1000)*1000000L}; nanosleep(&ts,NULL);
