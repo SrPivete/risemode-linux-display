@@ -40,11 +40,17 @@ detect_distro() {
 install_deps() {
     local distro=$(detect_distro)
     log "Detectado: $distro — instalando dependências..."
+    
+    # Detecta se precisa sudo
+    local SUDO=""
+    if [[ $EUID -ne 0 ]]; then
+        SUDO="sudo"
+    fi
 
     case "$distro" in
         ubuntu|debian|linuxmint|pop)
-            apt-get update -qq
-            apt-get install -y -qq \
+            $SUDO apt-get update -qq
+            $SUDO apt-get install -y -qq \
                 build-essential pkg-config \
                 libayatana-appindicator3-dev \
                 libgtk-3-dev \
@@ -53,7 +59,7 @@ install_deps() {
                 2>/dev/null || warn "Alguns pacotes opcionais falharam"
             ;;
         fedora|rhel|centos|rocky|almalinux)
-            dnf install -y -q \
+            $SUDO dnf install -y -q \
                 gcc pkgconf-pkg-config \
                 libappindicator-gtk3-devel \
                 gtk3-devel \
@@ -62,7 +68,7 @@ install_deps() {
                 2>/dev/null || warn "Alguns pacotes opcionais falharam"
             ;;
         arch|manjaro|endeavouros)
-            pacman -Sy --noconfirm --needed \
+            $SUDO pacman -Sy --noconfirm --needed \
                 base-devel pkgconf \
                 libayatana-appindicator \
                 gtk3 \
@@ -71,7 +77,7 @@ install_deps() {
                 2>/dev/null || warn "Alguns pacotes opcionais falharam"
             ;;
         opensuse*)
-            zypper install -y -q \
+            $SUDO zypper install -y -q \
                 gcc pkg-config \
                 libayatana-appindicator3-devel \
                 gtk3-devel \
