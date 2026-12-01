@@ -23,7 +23,7 @@ jobs:
       - name: Instalar ferramentas de pacote
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq dpkg-dev
+          sudo apt-get install -y -qq dpkg-dev rpm
 
       - name: Compilar binários estáticos
         run: |
@@ -37,7 +37,7 @@ jobs:
         run: |
           echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
 
-      - name: Construir pacote .deb (opcional)
+      - name: Construir pacote .deb
         run: |
           set +e
           chmod 755 packaging/deb/DEBIAN/postinst packaging/deb/DEBIAN/prerm packaging/deb/DEBIAN/postrm 2>/dev/null || true
@@ -46,14 +46,40 @@ jobs:
           dpkg-deb --build packaging/deb "rise-mode-lcd_${VERSION}-1_amd64.deb" 2>/dev/null || echo "deb build falhou (não crítico)"
           ls -la *.deb 2>/dev/null || true
 
+      - name: Construir pacote .rpm
+        run: |
+          set +e
+          cp rise-mode-lcd-x86_64 packaging/rpm/
+          sed -i "s/^Version:.*/Version: ${VERSION}/" packaging/rpm/rise-mode-lcd.spec
+          rpmbuild -bb --define "_topdir $PWD/.rpmbuild" \
+            --define "_sourcedir $PWD/packaging/rpm" \
+            --define "_builddir $PWD/.rpmbuild/BUILD" \
+            --define "_rpmdir $PWD" \
+            --define "_srcrpmdir $PWD" \
+            packaging/rpm/rise-mode-lcd.spec > rpm.log 2>&1 || echo "rpm build falhou (não crítico)"
+          rm -f packaging/rpm/rise-mode-lcd-x86_64
+          ls -la x86_64/*.rpm 2>/dev/null || echo "sem .rpm gerado"
+
+      - name: Gerar SHA256SUMS
+        run: |
+          sha256sum rise-mode-lcd-x86_64 rise-mode-lcd-x86_64-debug install.sh > SHA256SUMS
+          for f in rise-mode-lcd_${VERSION}-1_amd64.deb x86_64/rise-mode-lcd-*.rpm; do
+            [ -f "$f" ] && sha256sum "$f" >> SHA256SUMS
+          done
+          cat SHA256SUMS
+
       - name: Publicar release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set +e
-          ASSETS="rise-mode-lcd-x86_64 rise-mode-lcd-x86_64-debug install.sh"
+          ASSETS="rise-mode-lcd-x86_64 rise-mode-lcd-x86_64-debug install.sh SHA256SUMS"
           if [ -f "rise-mode-lcd_${VERSION}-1_amd64.deb" ]; then
             ASSETS="$ASSETS rise-mode-lcd_${VERSION}-1_amd64.deb"
+          fi
+          RPM=$(ls x86_64/rise-mode-lcd-*.rpm 2>/dev/null | head -n1 || true)
+          if [ -n "$RPM" ]; then
+            ASSETS="$ASSETS $RPM"
           fi
           gh release create "$GITHUB_REF_NAME" \
             $ASSETS \
