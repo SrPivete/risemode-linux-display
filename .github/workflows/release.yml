@@ -20,6 +20,11 @@ jobs:
           tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/zig-x86_64-linux-0.17.1" >> "$GITHUB_PATH"
 
+      - name: Instalar ferramentas de pacote
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq dpkg-dev rpm
+
       - name: Compilar binários estáticos
         run: |
           zig cc -target x86_64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -static -s \
@@ -27,6 +32,40 @@ jobs:
           zig cc -target x86_64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -g \
             -o rise-mode-lcd-x86_64-debug src/main.c
           file rise-mode-lcd-x86_64
+
+      - name: Construir pacote .deb
+        run: |
+          # Copiar binário para a estrutura do .deb
+          cp rise-mode-lcd-x86_64 packaging/deb/usr/bin/rise-mode-lcd-x86_64
+          # Ajustar versão no control para a tag atual
+          sed -i "s/Version:        0.1.1/Version:        ${GITHUB_REF_NAME#v}-1/" packaging/deb/DEBIAN/control
+          # Construir .deb
+          dpkg-deb --build packaging/deb "rise-mode-lcd_${GITHUB_REF_NAME#v}-1_amd64.deb"
+          file "rise-mode-lcd_${GITHUB_REF_NAME#v}-1_amd64.deb"
+
+      - name: Construir pacote .rpm
+        run: |
+          # Preparar diretório rpmbuild
+          mkdir -p rpmbuild/{SOURCES,SPECS,BUILD,RPMS/x86_64,SRPMS}
+          # Copiar fontes para SOURCES
+          cp rise-mode-lcd-x86_64 rpmbuild/SOURCES/
+          cp packaging/rpm/rise-mode-lcd.service rpmbuild/SOURCES/
+          cp packaging/rpm/99-rise-mode-lcd.rules rpmbuild/SOURCES/
+          # Ajustar versão no spec para a tag atual
+          sed -i "s/Version:        0.1.1/Version:        ${GITHUB_REF_NAME#v}/" packaging/rpm/rise-mode-lcd.spec
+          sed -i "s/Release:        1%{?dist}/Release:        1%{?dist}/" packaging/rpm/rise-mode-lcd.spec
+          # Construir .rpm
+          rpmbuild -ba packaging/rpm/rise-mode-lcd.spec \
+            --define "_topdir $PWD/rpmbuild" \
+            --define "_rpmdir $PWD" \
+            --define "_builddir $PWD/rpmbuild/BUILD" \
+            --define "_sourcedir $PWD/rpmbuild/SOURCES" \
+            --define "_specdir $PWD/packaging/rpm" 2>&1 | tail -n 10 || true
+          # Copiar .rpm gerado para raiz
+          if [ -f "rpmbuild/RPMS/x86_64/rise-mode-lcd-${GITHUB_REF_NAME#v}-1.x86_64.rpm" ]; then
+            cp "rpmbuild/RPMS/x86_64/rise-mode-lcd-${GITHUB_REF_NAME#v}-1.x86_64.rpm" .
+          fi
+          ls -la *.rpm 2>/dev/null || true
 
       - name: Publicar release
         env:
@@ -36,5 +75,7 @@ jobs:
             rise-mode-lcd-x86_64 \
             rise-mode-lcd-x86_64-debug \
             install.sh \
+            "rise-mode-lcd_${GITHUB_REF_NAME#v}-1_amd64.deb" \
+            "rise-mode-lcd-${GITHUB_REF_NAME#v}-1.x86_64.rpm" \
             --title "Rise Mode Linux Display $GITHUB_REF_NAME" \
             --notes-file release_notes.md
