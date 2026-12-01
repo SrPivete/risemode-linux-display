@@ -1,3 +1,14 @@
+## Rise Mode Linux Display 0.2.10
+
+Correção do build do .rpm no CI / .rpm CI build fix.
+
+### 🛠 Correções / Fixes (0.2.10)
+
+- Spec RPM: caminhos literais (`/usr/lib/systemd/system`, `/usr/lib/udev/rules.d`) em vez de macros que o rpmbuild do Ubuntu não define / literal paths instead of macros Ubuntu's rpmbuild doesn't define
+- CI: imprime o log do rpmbuild para diagnóstico em caso de falha / CI prints the rpmbuild log for failure diagnosis
+
+---
+
 ## Rise Mode Linux Display 0.2.9
 
 Documentação, empacotamento Fedora e integridade / Documentation, Fedora packaging and integrity.
