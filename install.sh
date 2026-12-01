@@ -1,7 +1,6 @@
 #!/bin/bash
-# install.sh — Rise Mode Linux Display Daemon
-# Uso: curl -sSL https://github.com/SrPivete/risemode-linux-display/releases/latest/download/install.sh | bash
-#      ./install.sh install|update|uninstall|doctor|enable|disable
+# install.sh — Rise Mode Linux Display Daemon (Interactive Menu)
+# Uso: curl -sSL https://github.com/SrPivete/risemode-linux-display/raw/main/install.sh | bash
 
 set -euo pipefail
 
@@ -15,10 +14,12 @@ AUTOSTART_DIR="$HOME/.config/autostart"
 
 GITHUB_API="https://api.github.com/repos/${REPO}"
 GITHUB_RELEASES="https://github.com/${REPO}/releases"
+GITHUB_RAW="https://github.com/${REPO}/raw/main"
 
 log() { echo -e "\033[1;32m[*] $*\033[0m"; }
 warn() { echo -e "\033[1;33m[!] $*\033[0m"; }
 err() { echo -e "\033[1;31m[✗] $*\033[0m" >&2; }
+info() { echo -e "\033[1;36m[i] $*\033[0m"; }
 
 need_root() {
     if [[ $EUID -ne 0 ]]; then
@@ -165,6 +166,7 @@ cmd_install() {
     echo "  journalctl --user -u rise-mode-lcd -f  # Ver logs"
     echo ""
     echo "O daemon iniciará automaticamente no próximo login."
+    pause
 }
 
 cmd_update() {
@@ -178,6 +180,7 @@ cmd_update() {
     download_binary "$BIN_DEBUG" || warn "Debug binary não encontrado"
     systemctl --user restart rise-mode-lcd 2>/dev/null || true
     log "Atualização concluída. Reiniciado."
+    pause
 }
 
 cmd_uninstall() {
@@ -194,6 +197,7 @@ cmd_uninstall() {
     }
     systemctl --user daemon-reload
     log "Desinstalação concluída."
+    pause
 }
 
 cmd_doctor() {
@@ -270,11 +274,36 @@ cmd_doctor() {
     fi
 
     echo ""
-    log "5. Teste rápido do display..."
+    log "5. Teste rápido do display (42°C)..."
     if [[ -f "${INSTALL_DIR}/${BIN}" ]]; then
-        echo "   Enviando 42°C para teste..."
         sudo "${INSTALL_DIR}/${BIN}" --temp 42 --once 2>&1 | head -3
     fi
+    pause
+}
+
+cmd_test_temp() {
+    log "=== Teste Rápido de Temperatura no Display ==="
+    echo ""
+    echo "Digite a temperatura para testar (0-99) ou Enter para 42:"
+    read -r temp
+    temp=${temp:-42}
+    
+    if ! [[ "$temp" =~ ^[0-9]+$ ]] || [[ $temp -lt 0 ]] || [[ $temp -gt 99 ]]; then
+        err "Temperatura inválida: $temp (deve ser 0-99)"
+        pause
+        return
+    fi
+    
+    if [[ ! -f "${INSTALL_DIR}/${BIN}" ]]; then
+        err "Binário não instalado. Rode 'Instalação Completa' primeiro."
+        pause
+        return
+    fi
+    
+    log "Enviando ${temp}°C para o display..."
+    sudo "${INSTALL_DIR}/${BIN}" --temp "$temp" --once
+    log "Teste concluído. Verifique o display."
+    pause
 }
 
 cmd_enable() {
@@ -292,6 +321,7 @@ Terminal=false
 X-GNOME-Autostart-enabled=true
 EOF
     log "Auto-start habilitado."
+    pause
 }
 
 cmd_disable() {
@@ -299,52 +329,84 @@ cmd_disable() {
     systemctl --user disable --now rise-mode-lcd 2>/dev/null || true
     rm -f "${AUTOSTART_DIR}/rise-mode-lcd.desktop"
     log "Auto-start desabilitado."
+    pause
 }
 
-cmd_version() {
-    if [[ -f "${INSTALL_DIR}/${BIN}" ]]; then
-        "${INSTALL_DIR}/${BIN}" --version 2>/dev/null || echo "v1.0.0 (sem --version no binário)"
-    else
-        echo "Não instalado"
-    fi
+pause() {
+    echo ""
+    read -rp "Pressione Enter para continuar..." _
 }
 
-usage() {
-    cat <<EOF
-Rise Mode Linux Display — Installer
-Uso: $0 {install|update|uninstall|doctor|enable|disable|version}
-
-Comandos:
-  install    Instala completo (deps + binário + udev + systemd + autostart)
-  update     Atualiza binários para última versão do GitHub
-  uninstall  Remove tudo (binários, udev, systemd, autostart)
-  doctor     Diagnóstico completo (USB, hidraw, sensores, instalação)
-  enable     Habilita auto-start (systemd + autostart desktop)
-  disable    Desabilita auto-start
-  version    Mostra versão instalada
-
-Exemplos:
-  curl -sSL https://github.com/SrPivete/risemode-linux-display/releases/latest/download/install.sh | bash
-  ./install.sh install
-  ./install.sh doctor
-  ./install.sh update
-
-Requisitos: sudo (para udev), systemd, Linux kernel 4.0+
-Testado em: Ubuntu 22.04+, Debian 12+, Fedora 38+, Arch
-EOF
+show_menu() {
+    clear
+    echo -e "\033[1;36m"
+    echo "╔══════════════════════════════════════════════════════════════╗"
+    echo "║        Rise Mode Linux Display — Gerenciador v1.0.0          ║"
+    echo "║         Rise Mode Aura Ice / Husky 7-seg Display             ║"
+    echo "╚══════════════════════════════════════════════════════════════╝"
+    echo -e "\033[0m"
+    echo ""
+    echo "  1) 📦 Instalação Completa (deps + binário + udev + systemd + autostart)"
+    echo "  2) 🔄 Atualizar para última versão"
+    echo "  3) 🗑️  Desinstalar Tudo"
+    echo "  4) 🩺 Diagnóstico Completo (doctor)"
+    echo "  5) 🌡️  Testar Temperatura no Display (--temp XX --once)"
+    echo "  6) ✅ Habilitar Auto-Start (systemd + autostart)"
+    echo "  7) ❌ Desabilitar Auto-Start"
+    echo "  8) ℹ️  Ver Status da Instalação"
+    echo "  0) 🚪 Sair"
+    echo ""
 }
 
-main() {
-    case "${1:-}" in
-        install) cmd_install ;;
-        update) cmd_update ;;
-        uninstall) cmd_uninstall ;;
-        doctor) cmd_doctor ;;
-        enable) cmd_enable ;;
-        disable) cmd_disable ;;
-        version) cmd_version ;;
-        *) usage; exit 1 ;;
-    esac
+main_loop() {
+    while true; do
+        show_menu
+        echo -n "Escolha uma opção [0-8]: "
+        read -r choice
+        
+        case "$choice" in
+            1) cmd_install ;;
+            2) cmd_update ;;
+            3) 
+                echo -n "⚠️  Confirma desinstalação completa? [s/N]: "
+                read -r confirm
+                [[ "$confirm" =~ ^[sS]$ ]] && cmd_uninstall
+                ;;
+            4) cmd_doctor ;;
+            5) cmd_test_temp ;;
+            6) cmd_enable ;;
+            7) cmd_disable ;;
+            8) 
+                log "=== Status da Instalação ==="
+                echo "Binário: $([[ -f ${INSTALL_DIR}/${BIN} ]] && echo '✓' || echo '✗') ${INSTALL_DIR}/${BIN}"
+                echo "Udev rule: $([[ -f ${UDEV_RULE} ]] && echo '✓' || echo '✗') ${UDEV_RULE}"
+                systemctl --user is-enabled rise-mode-lcd >/dev/null 2>&1 && echo "Systemd: ✓ Habilitado" || echo "Systemd: ✗ Desabilitado"
+                [[ -f "${AUTOSTART_DIR}/rise-mode-lcd.desktop" ]] && echo "Autostart: ✓" || echo "Autostart: ✗"
+                echo ""
+                pause
+                ;;
+            0) 
+                log "Saindo..."
+                exit 0
+                ;;
+            *) 
+                warn "Opção inválida: $choice"
+                sleep 1
+                ;;
+        esac
+    done
 }
 
-main "$@"
+# Verifica se está rodando via pipe (curl | bash) - não interativo
+if [[ ! -t 0 ]]; then
+    # Modo não-interativo: roda install direto
+    log "Modo não-interativo detectado — rodando instalação completa..."
+    cmd_install
+    exit 0
+fi
+
+# Modo interativo
+log "Rise Mode Linux Display — Modo Interativo"
+log "Repo: https://github.com/SrPivete/risemode-linux-display"
+echo ""
+main_loop
