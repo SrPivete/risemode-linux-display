@@ -232,7 +232,7 @@ static int do_install(int rm)
     const char *h=getenv("HOME"), *ai=getenv("APPIMAGE");
     char bin[PATH_MAX], img[PATH_MAX], aut[PATH_MAX], dir[PATH_MAX], target[PATH_MAX];
     if(!h)return log_msg("HOME not set"),1;
-    snprintf(bin,sizeof bin,"%s/.local/bin/rise-mode-lcd",h);
+    snprintf(bin,sizeof bin,"%s/.local/bin/rise-mode-lcd-x86_64",h);
     snprintf(img,sizeof img,"%s/.local/bin/rise-mode-lcd.AppImage",h);
     snprintf(aut,sizeof aut,"%s/.config/autostart/rise-mode-lcd.desktop",h);
     if(rm){

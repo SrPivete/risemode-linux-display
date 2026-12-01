@@ -2,42 +2,72 @@
 
 Daemon Linux para mostrar a temperatura da CPU no display 7-segmentos do water cooler **Rise Mode Aura Ice / Husky** via USB HID.
 
-> **Origem:** Este projeto nasceu de **engenharia reversa** do software oficial Windows ("Rise Mode Temp CPU Driver R2.2") usando **REA (Reverse Engineering Analyzer)**. A base de conhecimento veio do driver original da Rise Mode, complementada por IA para arquitetura e testes, mas **validada 100% em hardware real** por mim (humano).
+> **Origem:** este projeto nasceu da **engenharia reversa** do software oficial Windows ("Rise Mode Temp CPU Driver R2.2") usando **REA (Reverse Engineering Analyzer)**. O protocolo veio do driver original da Rise Mode; arquitetura e código foram desenvolvidos com IA e **validados em hardware real** por um humano.
 
 ![Display funcionando](docs/demo.gif)
 *Placeholder para GIF do display funcionando — 42°C no cooler*
 
 ![Boot animation](docs/boot.gif)
-*Placeholder para GIF da animação de boot (velocímetro 00→99→00)*
+*Placeholder para GIF da animação de boot (00→99→00)*
 
 ---
 
 ## ✨ Features
 
-- **Temperatura real**: Lê `coretemp` (Intel) / `k10temp` `zenpower` (AMD) — média dos cores no Intel, Tdie/Tctl no AMD
-- **Protocolo HID**: Envia report 24 bytes (byte[1] = °C 0-99) no dispositivo `0xAA88:0x8666`
-- **Zero dependências**: Binário estático musl (~1.6 MB) — roda em qualquer Linux
-- **Daemon systemd**: Inicia no boot, restart automático, logs no journalctl
-- **Alertas visuais**: `--threshold 80` pisca 2Hz se ≥ 80°C | `--heartbeat` pisca 1Hz (watchdog)
-- **Boot animation**: Velocímetro 00→99→00 + 3 piscadas de confirmação
-- **Códigos de erro no display**: E1=sensor, E2=USB, E3=temp inválida (padrão de piscadas)
-- **Instalação 1-linha**: `curl -sSL .../install.sh | bash`
+- **Temperatura real da CPU**: Intel usa a média dos `Core N` (`coretemp`); AMD usa `Tdie`/`Tccd`, com `Tctl` como fallback (`k10temp`/`zenpower`).
+- **Protocolo HID**: report de 24 bytes no dispositivo `0xAA88:0x8666` (byte 1 = temperatura 0-99 °C).
+- **Zero dependências em runtime**: binário C11 estático (musl), sem GTK, sem tray, sem AppImage.
+- **Serviço systemd de usuário**: inicia no login, reinicia sozinho e escreve no `journalctl`.
+- **Alertas visuais**: `--threshold 80` pisca quando a CPU passa do limite; `--heartbeat` pisca 1 Hz como watchdog.
+- **Animação de boot**: velocímetro 00→99→00 ao iniciar.
+- **Códigos de erro no display**: E1 = sensor ausente, E2 = USB ausente, E3 = temperatura inválida.
+- **Instalação em 1 comando**, com fallback que compila o código-fonte se a release ainda não existir.
 
 ---
 
-## 🚀 Instalação Rápida
+## 🚀 Instalação
+
+### 1 comando (automático)
 
 ```bash
-# Opção 1: Script automático (baixa binário + configura tudo)
-curl -sSL https://github.com/SrPivete/risemode-linux-display/releases/latest/download/install.sh | bash
-
-# Opção 2: Manual
-wget https://github.com/SrPivete/risemode-linux-display/releases/download/v1.0.0/rise-mode-lcd-x86_64
-chmod +x rise-mode-lcd-x86_64
-sudo ./rise-mode-lcd-x86_64 --install
+curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | bash
 ```
 
-> **Testado em:** Ubuntu 22.04+, Debian 12+, Fedora 38+, Arch Linux (kernel 6.x)
+O instalador baixa o binário da release; se ela não estiver disponível, compila `src/main.c` na hora. Depois instala a regra udev, o serviço systemd e ativa tudo.
+
+### Menu interativo
+
+```bash
+curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh -o install.sh
+bash install.sh
+```
+
+Ou:
+
+```bash
+git clone https://github.com/SrPivete/risemode-linux-display
+cd risemode-linux-display
+./install.sh
+```
+
+O menu permite instalar, atualizar, desinstalar, diagnosticar, testar a temperatura e ligar/desligar o auto-start.
+
+### Manual
+
+```bash
+mkdir -p ~/.local/bin
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/latest/download/rise-mode-lcd-x86_64 \
+  -o ~/.local/bin/rise-mode-lcd-x86_64
+chmod +x ~/.local/bin/rise-mode-lcd-x86_64
+
+# udev (pede senha via pkexec) + autostart
+~/.local/bin/rise-mode-lcd-x86_64 --install
+
+# teste
+~/.local/bin/rise-mode-lcd-x86_64 --temp 42 --once
+```
+
+> **Testado em:** Debian 13, Ubuntu 22.04+, Fedora 38+, Arch Linux (kernel 6.x).
 
 ---
 
@@ -45,33 +75,9 @@ sudo ./rise-mode-lcd-x86_64 --install
 
 | Asset | Descrição |
 |-------|-----------|
-| `rise-mode-lcd-x86_64` | **Produção** — static, headless, 1.6 MB |
-| `rise-mode-lcd-x86_64-debug` | Debug — símbolos + logs `[DEBUG]`, 5.2 MB |
-| `install.sh` | Instalador universal (Ubuntu/Debian/Fedora/Arch) |
-
----
-
-## 🛠 Dependências para Compilar
-
-**Ubuntu / Debian / Linux Mint / Pop!_OS:**
-```bash
-sudo apt install build-essential pkg-config libayatana-appindicator3-dev libgtk-3-dev appimagetool libfuse2
-```
-
-**Fedora / RHEL / CentOS / Rocky / AlmaLinux:**
-```bash
-sudo dnf install gcc pkgconf-pkg-config libappindicator-gtk3-devel gtk3-devel appimagetool fuse-libs
-```
-
-**Arch / Manjaro / EndeavourOS:**
-```bash
-sudo pacman -S base-devel pkgconf libayatana-appindicator gtk3 appimagetool libfuse2
-```
-
-**openSUSE:**
-```bash
-sudo zypper install gcc pkg-config libayatana-appindicator3-devel gtk3-devel appimagetool libfuse2
-```
+| `rise-mode-lcd-x86_64` | **Produção** — estático, headless, ~68 KB |
+| `rise-mode-lcd-x86_64-debug` | Debug — símbolos, ~1.6 MB |
+| `install.sh` | Instalador universal (Debian/Ubuntu/Fedora/Arch/openSUSE) |
 
 ---
 
@@ -79,38 +85,54 @@ sudo zypper install gcc pkg-config libayatana-appindicator3-devel gtk3-devel app
 
 ```bash
 # Teste rápido (valor fixo 42°C)
-sudo ./rise-mode-lcd-x86_64 --temp 42 --once
+sudo ~/.local/bin/rise-mode-lcd-x86_64 --temp 42 --once
 
-# Diagnóstico completo
-./rise-mode-lcd-x86_64 --probe
+# Diagnóstico de sensores e hidraw
+~/.local/bin/rise-mode-lcd-x86_64 --probe
 
 # Daemon com alerta térmico + watchdog
-./rise-mode-lcd-x86_64 --threshold 80 --heartbeat
+~/.local/bin/rise-mode-lcd-x86_64 --threshold 80 --heartbeat
 
-# Apenas headless (sem tray)
-./rise-mode-lcd-x86_64 --headless
+# Intervalo customizado (500 ms)
+~/.local/bin/rise-mode-lcd-x86_64 --interval 500
 
-# Intervalo customizado (500ms)
-./rise-mode-lcd-x86_64 --interval 500
-
-# Forçar dispositivo hidraw específico
-./rise-mode-lcd-x86_64 --device /dev/hidraw3
+# Forçar um hidraw específico
+~/.local/bin/rise-mode-lcd-x86_64 --device /dev/hidraw3
 ```
 
 ### Flags disponíveis
 
 | Flag | Descrição |
 |------|-----------|
-| `--once` | Envia 1 relatório e sai |
-| `--probe` | Lista sensores hwmon + hidraws |
-| `--temp N` | Temperatura fixa 0-99 (VM/teste) |
-| `--threshold N` | Pisca 2Hz se CPU ≥ N°C |
-| `--heartbeat` | Pisca 1Hz (watchdog visual) |
-| `--interval MS` | Intervalo de atualização (padrão 1000ms) |
-| `--device PATH` | Força hidraw específico |
-| `--install` | Instala udev + systemd + autostart |
-| `--uninstall` | Remove tudo |
+| `--once` | Envia um relatório e sai |
+| `--probe` | Lista sensores hwmon e interfaces hidraw |
+| `--temp N` | Temperatura fixa 0-99 (teste/VM) |
+| `--threshold N` | Pisca quando a CPU estiver em N°C ou mais |
+| `--heartbeat` | Pisca 1 Hz (watchdog visual) |
+| `--interval MS` | Intervalo de atualização (padrão 1000 ms) |
+| `--device PATH` | Força um hidraw específico |
+| `--install` | Instala apenas udev + autostart (sem systemd) |
+| `--uninstall` | Remove udev + autostart |
 | `-h, --help` | Ajuda |
+
+> O display mostra **0-99 °C**; valores fora da faixa são limitados. O "C" do painel é fixo e não é controlado pelo software.
+
+---
+
+## ⚙️ Gerenciamento via `install.sh`
+
+```bash
+./install.sh install     # instala tudo
+./install.sh update      # atualiza o binário e reinicia o serviço
+./install.sh uninstall   # remove binário, udev, serviço e autostart
+./install.sh doctor      # diagnóstico completo
+./install.sh enable      # liga o auto-start
+./install.sh disable     # desliga o auto-start
+./install.sh status      # mostra o estado atual
+./install.sh test 42     # envia 42°C uma vez
+```
+
+Sem argumentos e em um terminal, abre o menu interativo.
 
 ---
 
@@ -121,70 +143,63 @@ sudo ./rise-mode-lcd-x86_64 --temp 42 --once
 ```
 
 Verifica:
-- Dispositivo USB (VID:AA88 PID:8666)
-- Interface hidraw correspondente
-- Sensores CPU (`coretemp`/`k10temp`/`zenpower`)
-- Instalação (binário, udev, systemd, autostart)
-- Teste de envio (42°C)
+
+- binário instalado e executável;
+- dispositivo USB `AA88:8666`;
+- interface `/dev/hidraw*` correspondente e permissão de acesso;
+- driver e sensores da CPU (`coretemp` / `k10temp` / `zenpower`);
+- regra udev, serviço systemd e autostart;
+- envio de teste a 42°C.
 
 ---
 
-## ⚙️ Gerenciamento via `install.sh`
+## 📋 Requisitos
 
-```bash
-./install.sh install     # Instalação completa
-./install.sh update      # Atualiza para última versão
-./install.sh uninstall   # Remove tudo
-./install.sh doctor      # Diagnóstico completo
-./install.sh enable      # Habilita auto-start
-./install.sh disable     # Desabilita auto-start
-./install.sh version     # Versão instalada
-```
+- Linux com suporte a `hidraw` (kernel 4.x+);
+- `coretemp` (Intel) ou `k10temp` (AMD) carregado;
+- systemd para o serviço de usuário (sem systemd, o instalador usa `.desktop` de autostart);
+- regra udev instalada para acessar o dispositivo sem root.
 
 ---
 
-## 📋 Requisitos Runtime
-
-- Linux kernel 4.0+ com suporte `hidraw`
-- Módulos `coretemp` (Intel) ou `k10temp` (AMD) carregados
-- `systemd` (para daemon user service)
-- Udev rule para acesso sem root (instalada via `--install`)
-
----
-
-## 🐛 Problemas Conhecidos
+## 🐛 Problemas conhecidos
 
 | Problema | Solução |
 |----------|---------|
-| `device aa88:8666 not found` | Feche app Windows antes do passthrough VM. Verifique `lsusb` e `ls /dev/hidraw*` |
-| `Permission denied` | Rode `--install` ou teste com `sudo` |
+| `device not found` | Feche o app da Rise Mode no Windows antes do passthrough da VM. Confira `lsusb` e `ls /dev/hidraw*` |
+| `Permission denied` | Rode o instalador e faça logout/login para aplicar a regra udev; para testar na hora, use `sudo ... --once` |
 | `no CPU temperature sensor found` | `sudo modprobe coretemp` (Intel) ou `sudo modprobe k10temp` (AMD). Em VM use `--temp` |
-| Tray não aparece no GNOME | Instale extensão AppIndicator (`gnome-shell-extension-appindicator`) ou use `--headless` |
-| Display não muda | Rode `--probe`, confira `output=24`. Se 2 nós, force com `--device` |
-| OpenRGB conflita | Feche OpenRGB ou configure para ignorar o dispositivo |
+| Display não muda | Rode `--probe`, confira `out=24`. Se houver dois nós hidraw, force com `--device` |
+| OpenRGB conflita | Feche o OpenRGB ou configure-o para ignorar o dispositivo |
+| `linha 1: Not: comando não encontrado` | Instalador antigo baixou a página 404 da release. Use o `install.sh` atual, que valida o ELF e compila se preciso |
+| Serviço antigo com `--tray` | Rode `./install.sh install` novamente; o instalador reescreve a unit |
 
 ---
 
-## 🔧 Compilação Local
+## 🔧 Compilação local
 
 ```bash
-# Build simples (headless static)
 ./build.sh
-
-# Build completo + AppImage (precisa appimagetool)
-./build-appimage.sh --debug
 ```
 
 Gera:
+
 - `dist/rise-mode-lcd-x86_64` (release)
 - `dist/rise-mode-lcd-x86_64-debug` (debug)
-- `rise-mode-lcd-x86_64.AppImage` (se appimagetool disponível)
+
+O script tenta link estático e cai para dinâmico se o sistema não tiver `libc.a`. Compilação manual:
+
+```bash
+cc -std=c11 -O2 -static -o rise-mode-lcd src/main.c
+```
+
+Não há dependência de GTK, AppIndicator ou FUSE.
 
 ---
 
-## 📸 Placeholders para Evidências
+## 📸 Placeholders para evidências
 
-> **Adicionar após testes:**
+> **Adicionar após os testes:**
 
 ```
 ![Display 42°C](docs/42c.jpg)
@@ -197,14 +212,15 @@ Gera:
 
 ## 📄 License
 
-MIT — veja [LICENSE](LICENSE)
+MIT — veja [LICENSE](LICENSE).
 
 ---
 
 ## 🙏 Créditos
 
-- **Engenharia reversa**: REA (Reverse Engineering Analyzer) no driver Windows "Rise Mode Temp CPU Driver R2.2"
-- **Protocolo HID**: Recuperado via análise estática/dinâmica do `SendTemp.exe` + `MainForm.Timer_Tick`
-- **Temperatura CPU**: Lógica Intel (média cores) / AMD (Tdie > Tctl) baseada em `hwmon` Linux
-- **Desenvolvimento**: IA assistida (arquitetura, código, scripts) + **validação humana em hardware real**
-- **Hardware testado**: Rise Mode Aura Ice / Husky 7-seg display (VID:AA88 PID:8666)
+- **Engenharia reversa**: REA (Reverse Engineering Analyzer) no driver Windows "Rise Mode Temp CPU Driver R2.2".
+- **Protocolo HID**: recuperado via análise estática/dinâmica do `SendTemp.exe` + `MainForm.Timer_Tick`.
+- **Temperatura da CPU**: lógica Intel (média dos cores) / AMD (Tdie/Tccd > Tctl) sobre `hwmon`.
+- **Desenvolvimento**: IA assistida (arquitetura, código, scripts) + **validação humana em hardware real**.
+- **Hardware testado**: Rise Mode Aura Ice / Husky 7-seg (VID `0xAA88`, PID `0x8666`).
+

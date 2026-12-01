@@ -5,7 +5,7 @@ Daemon Linux para mostrar temperatura da CPU no display 7-segmentos do water coo
 ### ✨ Features
 - Lê temperatura CPU (Intel `coretemp`, AMD `k10temp`/`zenpower`) — **média dos cores** no Intel
 - Envia via HID report 24 bytes (byte[1] = °C, 0-99)
-- Binário estático **zero dependências** (musl libc, ~1.6 MB)
+- Binário estático **zero dependências** (musl libc, ~68 KB)
 - Modo daemon (systemd user service + udev rule)
 - Alertas visuais: `--threshold 80` (pisca 2Hz) + `--heartbeat` (pisca 1Hz watchdog)
 - Boot animation: velocímetro 00→99→00
@@ -14,24 +14,30 @@ Daemon Linux para mostrar temperatura da CPU no display 7-segmentos do water coo
 ### 📦 Downloads
 | Arquivo | Uso |
 |---------|-----|
-| `rise-mode-lcd-x86_64` | **Produção** (static, headless, 1.6 MB) |
-| `rise-mode-lcd-x86_64-debug` | Debug com símbolos (5.2 MB) |
-| `install.sh` | Instalação 1-linha (udev + systemd + autostart) |
+| `rise-mode-lcd-x86_64` | **Produção** (static, headless, 68 KB) |
+| `rise-mode-lcd-x86_64-debug` | Debug com símbolos (1.6 MB) |
+| `install.sh` | Instalação 1-linha (binário + udev + systemd) |
 
 ### 🚀 Instalação Rápida
 ```bash
-curl -sSL https://github.com/SrPivete/risemode-linux-display/releases/latest/download/install.sh | bash
+curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | bash
 ```
 
+O instalador usa o binário da release; se o asset não existir, compila `src/main.c` automaticamente.
+Para o menu interativo: baixe o `install.sh` e rode `bash install.sh`.
+
 ### 🛠 Dependências para Compilar
-**Ubuntu/Debian:** `sudo apt install build-essential pkg-config libayatana-appindicator3-dev libgtk-3-dev appimagetool libfuse2`
-**Fedora:** `sudo dnf install gcc pkgconf-pkg-config libappindicator-gtk3-devel gtk3-devel appimagetool fuse-libs`
-**Arch:** `sudo pacman -S base-devel pkgconf libayatana-appindicator gtk3 appimagetool libfuse2`
+Apenas um compilador C. O instalador baixa `build-essential`/`gcc` se precisar compilar.
+
+**Ubuntu/Debian:** `sudo apt install build-essential`
+**Fedora:** `sudo dnf install gcc glibc-devel`
+**Arch:** `sudo pacman -S gcc`
+**openSUSE:** `sudo zypper install gcc glibc-devel`
 
 ### 📋 Requisitos Runtime
 - Linux kernel 4.0+ com `hidraw`
 - Módulos `coretemp` (Intel) ou `k10temp` (AMD)
-- Udev rule para acesso sem root (instalada via `--install`)
+- Udev rule para acesso sem root (instalada pelo `install.sh` ou `--install`)
 
 ### 📄 License
 MIT

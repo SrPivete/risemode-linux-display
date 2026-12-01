@@ -1,435 +1,562 @@
-#!/bin/bash
-# install.sh — Rise Mode Linux Display Daemon v1.0.0
-# INTERATIVO: git clone ... && ./install.sh
-# AUTOMÁTICO: curl -sSL ... | bash  OU  wget -qO- ... | bash
+#!/usr/bin/env bash
+# install.sh — Rise Mode Linux Display v1.0.0
+#
+# Auto:      curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | bash
+# Menu:      git clone https://github.com/SrPivete/risemode-linux-display && cd risemode-linux-display && ./install.sh
+# Comandos:  ./install.sh {install|update|uninstall|doctor|enable|disable|status|test}
 
-set -euo pipefail
+set -uo pipefail
 
-# ============================================================
-# CONFIGURAÇÃO CENTRAL
-# ============================================================
+VERSION="1.0.0"
 REPO="SrPivete/risemode-linux-display"
 BIN="rise-mode-lcd-x86_64"
-BIN_DEBUG="rise-mode-lcd-x86_64-debug"
-INSTALL_DIR="$HOME/.local/bin"
+BIN_DIR="$HOME/.local/bin"
+BIN_PATH="$BIN_DIR/$BIN"
+SERVICE_NAME="rise-mode-lcd.service"
 SERVICE_DIR="$HOME/.config/systemd/user"
+SERVICE_PATH="$SERVICE_DIR/$SERVICE_NAME"
 AUTOSTART_DIR="$HOME/.config/autostart"
-GITHUB_RELEASES="https://github.com/$REPO/releases"
+AUTOSTART_PATH="$AUTOSTART_DIR/rise-mode-lcd.desktop"
+UDEV_RULE="/etc/udev/rules.d/99-rise-mode-lcd.rules"
+RAW_URL="https://raw.githubusercontent.com/$REPO/main"
+RELEASE_URL="https://github.com/$REPO/releases/latest/download"
 
-# ============================================================
-# UTILITÁRIOS
-# ============================================================
-log()    { echo -e "\033[1;32m[*] $*\033[0m"; }
-warn()   { echo -e "\033[1;33m[!] $*\033[0m"; }
-err()    { echo -e "\033[1;31m[✗] $*\033[0m" >&2; }
+if [[ -t 1 ]]; then
+    C_OK=$'\033[1;32m'; C_WARN=$'\033[1;33m'; C_ERR=$'\033[1;31m'; C_OFF=$'\033[0m'
+else
+    C_OK=""; C_WARN=""; C_ERR=""; C_OFF=""
+fi
 
-need_root() { [[ $EUID -ne 0 ]] && sudo "$@" || "$@"; }
+log()  { printf '%s[*]%s %s\n' "$C_OK" "$C_OFF" "$*"; }
+warn() { printf '%s[!]%s %s\n' "$C_WARN" "$C_OFF" "$*" >&2; }
+err()  { printf '%s[x]%s %s\n' "$C_ERR" "$C_OFF" "$*" >&2; }
 
-detect_distro() {
-    . /etc/os-release 2>/dev/null && echo "${ID:-unknown}" || echo "unknown"
+usage() {
+    cat <<EOF
+Rise Mode Linux Display v$VERSION
+
+Uso:
+  install.sh                Menu interativo (terminal)
+  install.sh install        Instala binário + udev + serviço
+  install.sh update         Atualiza o binário e reinicia o serviço
+  install.sh uninstall      Remove tudo
+  install.sh doctor         Diagnóstico completo
+  install.sh enable         Habilita o auto-start
+  install.sh disable        Desabilita o auto-start
+  install.sh status         Mostra o estado atual
+  install.sh test [N]       Envia uma temperatura fixa (0-99, padrão 42)
+
+Sem terminal (curl | bash): instala automaticamente.
+Repositório: https://github.com/$REPO
+EOF
 }
 
-# ============================================================
-# FUNÇÕES DE INSTALAÇÃO (DEFINIDAS UMA VEZ)
-# ============================================================
+detect_distro() {
+    local id="unknown"
+    if [[ -r /etc/os-release ]]; then
+        id=$(. /etc/os-release 2>/dev/null; printf '%s' "${ID:-unknown}")
+    fi
+    printf '%s' "$id"
+}
 
-download_binary() {
-    local target="$1"
-    local url="https://github.com/$REPO/releases/latest/download/$target"
-    log "Baixando $target..."
-    if command -v curl >/dev/null; then
-        curl -sSL "$url" -o "$INSTALL_DIR/$target"
-    elif command -v wget >/dev/null; then
-        wget -q "$url" -O "$INSTALL_DIR/$target"
+as_root() {
+    if [[ $EUID -eq 0 ]]; then
+        "$@"
+    elif command -v sudo >/dev/null 2>&1; then
+        sudo "$@"
     else
-        err "curl ou wget necessário"
+        err "Precisa de root e o sudo não está instalado."
         return 1
     fi
-    chmod +x "$INSTALL_DIR/$target"
 }
 
-detect_distro() {
-    . /etc/os-release 2>/dev/null && echo "${ID:-unknown}" || echo "unknown"
+fetch() {
+    # fetch URL DESTINO
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --connect-timeout 15 "$1" -o "$2"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q --timeout=20 "$1" -O "$2"
+    else
+        err "curl ou wget é necessário."
+        return 1
+    fi
 }
 
-install_deps() {
-    local distro=$(detect_distro)
-    local SUDO="sudo"
-    log "Detectado: $distro"
+is_elf() {
+    [[ -s "$1" ]] || return 1
+    [[ "$(head -c 4 "$1" 2>/dev/null | od -An -tx1 | tr -d ' \n')" == "7f454c46" ]]
+}
 
+have_systemd() {
+    command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1
+}
+
+pause() {
+    [[ -t 0 ]] || return 0
+    read -rp $'\nPressione Enter para continuar...' _ || true
+}
+
+# ============================================================
+# BINÁRIO
+# ============================================================
+
+install_build_deps() {
+    if command -v cc >/dev/null 2>&1; then
+        return 0
+    fi
+    local distro
+    distro=$(detect_distro)
+    log "Instalando compilador C ($distro)..."
     case "$distro" in
-        ubuntu|debian|linuxmint|pop|kali|elementary|zorin|mint)
-            log "Instalando deps para Debian/Ubuntu..."
-            $SUDO apt-get update -qq
-            # libfuse2 ou libfuse2t64 (Debian 13+/Trixie)
-            $SUDO apt-get install -y -qq \
-                build-essential pkg-config \
-                libayatana-appindicator3-dev \
-                libgtk-3-dev \
-                libfuse2 \
-                2>/dev/null || {
-                # Fallback para libfuse2t64 (Debian 13+)
-                $SUDO apt-get install -y -qq libfuse2t64 2>/dev/null || true
-            }
+        debian|ubuntu|linuxmint|pop|kali|elementary|zorin|mint|neon)
+            as_root apt-get update -qq && as_root apt-get install -y -qq build-essential
             ;;
-
         fedora|rhel|centos|rocky|almalinux|nobara)
-            log "Instalando deps para Fedora/RHEL..."
-            $SUDO dnf install -y -q \
-                gcc pkgconf-pkg-config \
-                libappindicator-gtk3-devel \
-                gtk3-devel \
-                appimagetool \
-                fuse-libs
+            as_root dnf install -y -q gcc glibc-devel
             ;;
-
         arch|manjaro|endeavouros|garuda|artix)
-            log "Instalando deps para Arch..."
-            $SUDO pacman -Sy --noconfirm --needed \
-                base-devel pkgconf \
-                libayatana-appindicator \
-                gtk3 \
-                appimagetool \
-                libfuse2
+            as_root pacman -Sy --noconfirm --needed gcc
             ;;
-
-        opensuse*|suse|tumbleweed)
-            log "Instalando deps para openSUSE..."
-            $SUDO zypper install -y -q \
-                gcc pkg-config \
-                libayatana-appindicator3-devel \
-                gtk3-devel \
-                appimagetool \
-                libfuse2
+        opensuse*|suse|tumbleweed|sles)
+            as_root zypper install -y -q gcc glibc-devel
             ;;
-
+        alpine)
+            as_root apk add --no-cache gcc musl-dev
+            ;;
         *)
-            warn "Distro não reconhecida: $distro"
-            warn "Instale manualmente: build-essential, libayatana-appindicator3-dev, libgtk-3-dev, libfuse2"
+            err "Distro não reconhecida ($distro). Instale o gcc manualmente."
+            return 1
             ;;
     esac
+    command -v cc >/dev/null 2>&1
 }
 
-download_binary() {
-    local target="$1"
-    local url="https://github.com/$REPO/releases/latest/download/$target"
-    log "Baixando $target..."
-    if command -v curl >/dev/null; then
-        curl -sSL "$url" -o "$INSTALL_DIR/$target"
-    elif command -v wget >/dev/null; then
-        wget -q "$url" -O "$INSTALL_DIR/$target"
-    else
-        err "curl ou wget necessário"
+download_release() {
+    local tmp="$BIN_DIR/.$BIN.download"
+    mkdir -p "$BIN_DIR"
+    log "Baixando binário da release..."
+    if ! fetch "$RELEASE_URL/$BIN" "$tmp"; then
+        rm -f "$tmp"
         return 1
     fi
-    chmod +x "$INSTALL_DIR/$target"
+    if ! is_elf "$tmp"; then
+        rm -f "$tmp"
+        warn "Release ainda não publicada (download inválido)."
+        return 1
+    fi
+    chmod +x "$tmp"
+    mv -f "$tmp" "$BIN_PATH"
+    log "Binário instalado em $BIN_PATH"
 }
+
+compile_source() {
+    local src logfile tmpbin
+    install_build_deps || return 1
+    src=$(mktemp) || return 1
+    logfile=$(mktemp) || { rm -f "$src"; return 1; }
+    tmpbin="$BIN_DIR/.$BIN.build"
+
+    log "Baixando código-fonte..."
+    if ! fetch "$RAW_URL/src/main.c" "$src"; then
+        rm -f "$src" "$logfile"
+        err "Não foi possível baixar src/main.c"
+        return 1
+    fi
+
+    log "Compilando (isso leva alguns segundos)..."
+    if ! cc -O2 -Wall -Wextra -o "$tmpbin" "$src" 2>"$logfile"; then
+        err "Falha na compilação:"
+        tail -n 15 "$logfile" >&2
+        rm -f "$src" "$logfile" "$tmpbin"
+        return 1
+    fi
+    rm -f "$src" "$logfile"
+    chmod +x "$tmpbin"
+    mv -f "$tmpbin" "$BIN_PATH"
+    log "Binário compilado em $BIN_PATH"
+}
+
+install_binary() {
+    mkdir -p "$BIN_DIR"
+    if download_release; then
+        return 0
+    fi
+    warn "Compilando a partir do código-fonte..."
+    compile_source
+}
+
+# ============================================================
+# UDEV / SERVIÇO / AUTOSTART
+# ============================================================
 
 install_udev() {
+    if [[ ! -d /etc/udev/rules.d ]]; then
+        warn "udev não encontrado; regra de permissão ignorada."
+        return 0
+    fi
     log "Instalando regra udev..."
-    need_root tee /etc/udev/rules.d/99-rise-mode-lcd.rules >/dev/null <<'EOF'
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="aa88", ATTRS{idProduct}=="8666", TAG+="uaccess"
-EOF
-    need_root udevadm control --reload
-    need_root udevadm trigger --subsystem-match=hidraw
-    log "Regra udev instalada"
+    printf '%s\n' 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="aa88", ATTRS{idProduct}=="8666", TAG+="uaccess"' \
+        | as_root tee "$UDEV_RULE" >/dev/null || return 1
+    if command -v udevadm >/dev/null 2>&1; then
+        as_root udevadm control --reload 2>/dev/null || true
+        as_root udevadm trigger --subsystem-match=hidraw 2>/dev/null || true
+    fi
+    log "Regra udev instalada."
 }
 
-install_systemd() {
+write_service() {
     mkdir -p "$SERVICE_DIR"
-    local bin_path="$INSTALL_DIR/$BIN"
-    cat > "$SERVICE_DIR/rise-mode-lcd.service" <<EOF
+    cat > "$SERVICE_PATH" <<EOF
 [Unit]
 Description=Rise Mode Aura Ice LCD CPU Temperature
 Documentation=https://github.com/$REPO
-After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=$bin_path --tray
+ExecStart=$BIN_PATH
 Restart=always
 RestartSec=2
-Environment=DISPLAY=:0
 
 [Install]
 WantedBy=default.target
 EOF
-    systemctl --user daemon-reload
-    systemctl --user enable --now rise-mode-lcd
-    log "Systemd user service instalado e ativado"
 }
 
 install_autostart() {
     mkdir -p "$AUTOSTART_DIR"
-    cat > "$AUTOSTART_DIR/rise-mode-lcd.desktop" <<EOF
+    cat > "$AUTOSTART_PATH" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Rise Mode LCD
 Comment=CPU temperature on Rise Mode Aura Ice display
-Exec=$INSTALL_DIR/$BIN --tray
-Icon=utilities-system-monitor
+Exec=$BIN_PATH
 Terminal=false
 X-GNOME-Autostart-enabled=true
 EOF
-    log "Autostart criado"
+    log "Autostart .desktop criado."
 }
 
-pause() { read -rp $'\nPressione Enter para continuar...' _; }
+install_service() {
+    if ! have_systemd; then
+        warn "systemd de usuário indisponível; usando autostart .desktop."
+        install_autostart
+        return 0
+    fi
+    write_service
+    rm -f "$AUTOSTART_PATH"   # evita dois processos disputando o display
+    systemctl --user daemon-reload || return 1
+    systemctl --user enable "$SERVICE_NAME" || warn "Não foi possível habilitar no boot."
+    if systemctl --user restart "$SERVICE_NAME"; then
+        log "Serviço systemd ativo."
+    else
+        warn "Não foi possível iniciar agora; rode: systemctl --user restart $SERVICE_NAME"
+    fi
+}
+
+disable_service() {
+    if have_systemd; then
+        systemctl --user disable --now "$SERVICE_NAME" 2>/dev/null || true
+        systemctl --user daemon-reload 2>/dev/null || true
+    fi
+    rm -f "$AUTOSTART_PATH"
+}
 
 # ============================================================
-# MODO AUTOMÁTICO (curl|wget | bash) - EXECUTA E SAI
+# AÇÕES
 # ============================================================
-if [[ ! -t 0 || $# -gt 0 ]]; then
-    # Pipe (curl|wget | bash) OU argumentos -> MODO AUTO
-    INTERACTIVE=0
-else
-    INTERACTIVE=1
-fi
 
-# Override via flags
-for arg in "$@"; do
-    case "$arg" in
-        --interactive) INTERACTIVE=1 ;;
-        --auto) INTERACTIVE=0 ;;
-    esac
-done
-
-# ============================================================
-# VARIÁVEIS GLOBAIS (DEFINIDAS UMA VEZ)
-# ============================================================
-REPO="SrPivete/risemode-linux-display"
-BIN="rise-mode-lcd-x86_64"
-BIN_DEBUG="rise-mode-lcd-x86_64-debug"
-INSTALL_DIR="$HOME/.local/bin"
-SERVICE_DIR="$HOME/.config/systemd/user"
-AUTOSTART_DIR="$HOME/.config/autostart"
-GITHUB_RELEASES="https://github.com/SrPivete/risemode-linux-display/releases"
-
-log()    { echo -e "\033[1;32m[*] $*\033[0m"; }
-warn()   { echo -e "\033[1;33m[!] $*\033[0m"; }
-err()    { echo -e "\033[1;31m[✗] $*\033[0m" >&2; }
-
-need_root() { [[ $EUID -ne 0 ]] && sudo "$@" || "$@"; }
-detect_distro() { . /etc/os-release 2>/dev/null && echo "${ID:-unknown}" || echo "unknown"; }
-
-# ============================================================
-# MODO AUTOMÁTICO (curl|wget | bash OU args) -> INSTALA E SAI
-# ============================================================
-if [[ $INTERACTIVE -eq 0 ]]; then
-    log "Modo automático — instalando..."
-    INSTALL_DIR="$HOME/.local/bin"
-    SERVICE_DIR="$HOME/.config/systemd/user"
-    AUTOSTART_DIR="$HOME/.config/autostart"
-    BIN="rise-mode-lcd-x86_64"
-    BIN_DEBUG="rise-mode-lcd-x86_64-debug"
-    GITHUB_RELEASES="https://github.com/SrPivete/risemode-linux-display/releases"
-
-    log()    { echo -e "\033[1;32m[*] $*\033[0m"; }
-    warn()   { echo -e "\033[1;33m[!] $*\033[0m"; }
-    err()    { echo -e "\033[1;31m[✗] $*\033[0m" >&2; }
-    need_root() { [[ $EUID -ne 0 ]] && sudo "$@" || "$@"; }
-    detect_distro() { . /etc/os-release 2>/dev/null && echo "${ID:-unknown}" || echo "unknown"; }
-
-    log "=== Instalando Rise Mode Linux Display ==="
-    mkdir -p "$HOME/.local/bin" "$HOME/.config/systemd/user" "$HOME/.config/autostart"
-
-    install_deps
-    download_binary "rise-mode-lcd-x86_64"
-    download_binary "rise-mode-lcd-x86_64-debug" || warn "Debug não encontrado"
+do_install() {
+    log "=== Rise Mode Linux Display v$VERSION ==="
+    install_binary || { err "Instalação do binário falhou."; return 1; }
     install_udev
-    install_systemd
-    install_autostart
-
-    log "=== Concluído ==="
-    echo "Use: ~/.local/bin/rise-mode-lcd-x86_64 --probe | --threshold 80 --heartbeat"
-    exit 0
-fi
-
-# ============================================================
-# MODO INTERATIVO (./install.sh) - MENU
-# ============================================================
-log()    { echo -e "\033[1;32m[*] $*\033[0m"; }
-warn()   { echo -e "\033[1;33m[!] $*\033[0m"; }
-err()    { echo -e "\033[1;31m[✗] $*\033[0m" >&2; }
-
-need_root() { [[ $EUID -ne 0 ]] && sudo "$@" || "$@"; }
-detect_distro() { . /etc/os-release 2>/dev/null && echo "${ID:-unknown}" || echo "unknown"; }
-
-REPO="SrPivete/risemode-linux-display"
-BIN="rise-mode-lcd-x86_64"
-BIN_DEBUG="rise-mode-lcd-x86_64-debug"
-INSTALL_DIR="$HOME/.local/bin"
-SERVICE_DIR="$HOME/.config/systemd/user"
-AUTOSTART_DIR="$HOME/.config/autostart"
-GITHUB_RELEASES="https://github.com/SrPivete/risemode-linux-display/releases"
-
-log()    { echo -e "\033[1;32m[*] $*\033[0m"; }
-warn()   { echo -e "\033[1;33m[!] $*\033[0m"; }
-err()    { echo -e "\033[1;31m[✗] $*\033[0m" >&2; }
-need_root() { [[ $EUID -ne 0 ]] && sudo "$@" || "$@"; }
-detect_distro() { . /etc/os-release 2>/dev/null && echo "${ID:-unknown}" || echo "unknown"; }
-
-INSTALL_DIR="$HOME/.local/bin"
-SERVICE_DIR="$HOME/.config/systemd/user"
-AUTOSTART_DIR="$HOME/.config/autostart"
-BIN="rise-mode-lcd-x86_64"
-BIN_DEBUG="rise-mode-lcd-x86_64-debug"
-GITHUB_RELEASES="https://github.com/SrPivete/risemode-linux-display/releases"
-
-download_binary() {
-    local target="$1" url="https://github.com/SrPivete/risemode-linux-display/releases/latest/download/${target}"
-    log "Baixando $target..."
-    command -v curl >/dev/null && curl -sSL "$url" -o "$INSTALL_DIR/$target" || wget -q "$url" -O "$INSTALL_DIR/$target"
-    chmod +x "$INSTALL_DIR/$target"
-}
-
-install_deps() {
-    local distro=$(detect_distro) SUDO="sudo"
-    log "Detectado: $distro"
-    case "$distro" in
-        ubuntu|debian|linuxmint|pop|kali|elementary|zorin|mint)
-            $SUDO apt-get update -qq
-            $SUDO apt-get install -y -qq \
-                build-essential pkg-config \
-                libayatana-appindicator3-dev \
-                libgtk-3-dev \
-                libfuse2 \
-                2>/dev/null || $SUDO apt-get install -y -qq libfuse2t64 2>/dev/null || true
-            ;;
-        fedora|rhel|centos|rocky|almalinux|nobara)
-            $SUDO dnf install -y -q \
-                gcc pkgconf-pkg-config \
-                libappindicator-gtk3-devel \
-                gtk3-devel \
-                appimagetool \
-                fuse-libs
-            ;;
-        arch|manjaro|endeavouros|garuda|artix)
-            $SUDO pacman -Sy --noconfirm --needed \
-                base-devel pkgconf \
-                libayatana-appindicator \
-                gtk3 \
-                appimagetool \
-                libfuse2
-            ;;
-        opensuse*|suse|tumbleweed)
-            $SUDO zypper install -y -q \
-                gcc pkg-config \
-                libayatana-appindicator3-devel \
-                gtk3-devel \
-                appimagetool \
-                libfuse2
-            ;;
-        *) warn "Distro não reconhecida: $distro" ;;
+    install_service
+    case ":$PATH:" in
+        *":$BIN_DIR:"*) ;;
+        *) warn "Adicione $BIN_DIR ao PATH para rodar '$BIN' direto." ;;
     esac
+    echo
+    log "Instalação concluída."
+    echo "  Testar:   $BIN_PATH --temp 42 --once"
+    echo "  Sensores: $BIN_PATH --probe"
+    echo "  Status:   $BIN_PATH (serviço em segundo plano)"
 }
 
-install_udev() {
-    log "Instalando udev..."
-    need_root tee /etc/udev/rules.d/99-rise-mode-lcd.rules >/dev/null <<'EOF'
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="aa88", ATTRS{idProduct}=="8666", TAG+="uaccess"
-EOF
-    need_root udevadm control --reload
-    need_root udevadm trigger --subsystem-match=hidraw
-    log "Udev ok"
+do_update() {
+    install_binary || { err "Atualização falhou."; return 1; }
+    if have_systemd && systemctl --user is-active --quiet "$SERVICE_NAME"; then
+        systemctl --user restart "$SERVICE_NAME" && log "Serviço reiniciado."
+    fi
+    log "Atualização concluída."
 }
 
-install_systemd() {
-    mkdir -p "$SERVICE_DIR"
-    cat > "$SERVICE_DIR/rise-mode-lcd.service" <<EOF
-[Unit]
-Description=Rise Mode Aura Ice LCD CPU Temperature
-After=graphical-session.target
-[Service]
-Type=simple
-ExecStart=$HOME/.local/bin/rise-mode-lcd-x86_64 --tray
-Restart=always
-RestartSec=2
-Environment=DISPLAY=:0
-[Install]
-WantedBy=default.target
-EOF
-    systemctl --user daemon-reload && systemctl --user enable --now rise-mode-lcd && log "Systemd ok"
+do_uninstall() {
+    log "Removendo Rise Mode Linux Display..."
+    disable_service
+    rm -f "$SERVICE_PATH" \
+          "$BIN_PATH" \
+          "$BIN_DIR/rise-mode-lcd-x86_64-debug" \
+          "$BIN_DIR/rise-mode-lcd" \
+          "$BIN_DIR/rise-mode-lcd.AppImage" \
+          "$AUTOSTART_PATH"
+    if [[ -f "$UDEV_RULE" ]]; then
+        as_root rm -f "$UDEV_RULE" || true
+        if command -v udevadm >/dev/null 2>&1; then
+            as_root udevadm control --reload 2>/dev/null || true
+            as_root udevadm trigger --subsystem-match=hidraw 2>/dev/null || true
+        fi
+    fi
+    log "Removido."
 }
-
-install_autostart() {
-    mkdir -p "$HOME/.config/autostart"
-    cat > "$HOME/.config/autostart/rise-mode-lcd.desktop" <<EOF
-[Desktop Entry]
-Type=Application
-Name=Rise Mode LCD
-Exec=$HOME/.local/bin/rise-mode-lcd-x86_64 --tray
-Icon=utilities-system-monitor
-Terminal=false
-X-GNOME-Autostart-enabled=true
-EOF
-    log "Autostart ok"
-}
-
-pause() { read -rp $'\nPressione Enter para continuar...' _; }
 
 # ============================================================
-# MENU INTERATIVO
+# DIAGNÓSTICO
 # ============================================================
-log "Rise Mode Linux Display v1.0.0"
-log "Repo: https://github.com/SrPivete/risemode-linux-display"
-echo ""
 
-cmd_install() { log "=== Instalando ==="; mkdir -p "$HOME/.local/bin" "$HOME/.config/systemd/user" "$HOME/.config/autostart"; install_deps; download_binary "rise-mode-lcd-x86_64"; download_binary "rise-mode-lcd-x86_64-debug" || warn "Debug não encontrado"; install_udev; install_systemd; install_autostart; log "=== Concluído ==="; pause; }
-cmd_update() { download_binary "rise-mode-lcd-x86_64"; download_binary "rise-mode-lcd-x86_64-debug" || warn "Debug não encontrado"; systemctl --user restart rise-mode-lcd 2>/dev/null || true; log "Atualizado"; pause; }
-cmd_uninstall() { systemctl --user disable --now rise-mode-lcd 2>/dev/null || true; rm -f "$HOME/.config/systemd/user/rise-mode-lcd.service" "$HOME/.config/autostart/rise-mode-lcd.desktop" "$HOME/.local/bin/rise-mode-lcd-x86_64" "$HOME/.local/bin/rise-mode-lcd-x86_64-debug"; need_root rm -f /etc/udev/rules.d/99-rise-mode-lcd.rules; need_root udevadm control --reload; need_root udevadm trigger --subsystem-match=hidraw; systemctl --user daemon-reload; log "Desinstalado"; pause; }
-cmd_doctor() { log "=== Diagnóstico ==="; echo; log "1. USB"; lsusb | grep -qi aa88:8666 && echo "   ✓ $(lsusb | grep -i aa88:8666 | head -1)" || echo "   ✗ Não encontrado"; echo; log "2. hidraw"; for h in /dev/hidraw*; do udevadm info -q property -n "$h" 2>/dev/null | grep -q ID_VENDOR_ID=aa88 && echo "   ✓ $h" && udevadm info -q property -n "$h" 2>/dev/null | grep -E "HID_|ID_"; done; echo; log "3. Sensores"; for d in /sys/class/hwmon/hwmon*; do name=$(cat "$d/name" 2>/dev/null || echo); [[ "$name" =~ ^(coretemp|k10temp|zenpower)$ ]] && echo "   ✓ $d ($name)" && for t in "$d"/temp*_input; do [[ -f "$t" ]] || continue; label=$(cat "${t/_input/_label}" 2>/dev/null || echo); val=$(cat "$t" 2>/dev/null); echo "      - ${label:-$(basename $t)}: $((val/1000))°C"; done; done; echo; log "4. Instalação"; [[ -f "$HOME/.local/bin/rise-mode-lcd-x86_64" ]] && echo "   ✓ Bin" || echo "   ✗ Bin"; [[ -f /etc/udev/rules.d/99-rise-mode-lcd.rules ]] && echo "   ✓ Udev" || echo "   ✗ Udev"; systemctl --user is-enabled rise-mode-lcd >/dev/null 2>&1 && echo "   ✓ Sys" || echo "✗ Sys"; [[ -f "$HOME/.config/autostart/rise-mode-lcd.desktop" ]] && echo "   ✓ Auto" || echo "✗ Auto"; echo; log "5. Teste 42°C"; sudo "$HOME/.local/bin/rise-mode-lcd-x86_64" --temp 42 --once 2>&1 | head -3; pause; }
-cmd_test() { echo -n "Temp [Enter=42]: "; read -r t; t=${t:-42}; [[ "$t" =~ ^[0-9]+$ ]] && [[ $t -ge 0 ]] && [[ $t -le 99 ]] && sudo "$HOME/.local/bin/rise-mode-lcd-x86_64" --temp "$t" --once || err "Inválido"; pause; }
-cmd_enable() { systemctl --user enable --now rise-mode-lcd; mkdir -p "$HOME/.config/autostart"; cat > "$HOME/.config/autostart/rise-mode-lcd.desktop" <<EOF
-[Desktop Entry]
-Type=Application
-Name=Rise Mode LCD
-Exec=$HOME/.local/bin/rise-mode-lcd-x86_64 --tray
-Icon=utilities-system-monitor
-Terminal=false
-X-GNOME-Autostart-enabled=true
-EOF
-    log "Auto-start on"; pause; }
-cmd_disable() { systemctl --user disable --now rise-mode-lcd 2>/dev/null || true; rm -f "$HOME/.config/autostart/rise-mode-lcd.desktop"; log "Auto-start off"; pause; }
+find_hidraw_dev() {
+    local u
+    for u in /sys/class/hidraw/hidraw*/device/uevent; do
+        [[ -f "$u" ]] || continue
+        if grep -qiE 'HID_ID=.*aa88.*8666' "$u"; then
+            basename "$(dirname "$(dirname "$u")")"
+            return 0
+        fi
+    done
+    return 1
+}
 
-main_loop() {
+find_sensor_driver() {
+    local d n
+    for d in /sys/class/hwmon/hwmon*; do
+        [[ -r "$d/name" ]] || continue
+        n=$(cat "$d/name" 2>/dev/null)
+        case "$n" in
+            coretemp|k10temp|zenpower) printf '%s' "$n"; return 0 ;;
+        esac
+    done
+    return 1
+}
+
+do_doctor() {
+    local dev sensor
+    echo "=== Diagnóstico Rise Mode Linux Display ==="
+    echo
+
+    echo "[1] Binário"
+    if [[ -x "$BIN_PATH" ]]; then
+        echo "    OK  $BIN_PATH"
+    else
+        echo "    --  não instalado ($BIN_PATH)"
+    fi
+    echo
+
+    echo "[2] Dispositivo USB (aa88:8666)"
+    if command -v lsusb >/dev/null 2>&1 && lsusb 2>/dev/null | grep -qi 'aa88:8666'; then
+        echo "    OK  $(lsusb 2>/dev/null | grep -i 'aa88:8666' | head -n1)"
+    elif grep -rqi 'aa88' /sys/bus/usb/devices/*/idVendor 2>/dev/null; then
+        echo "    OK  encontrado no sysfs"
+    else
+        echo "    --  não encontrado (cabo/USB ou passthrough da VM?)"
+    fi
+    echo
+
+    echo "[3] Interface hidraw"
+    if dev=$(find_hidraw_dev); then
+        if [[ -r "/dev/$dev" ]]; then
+            echo "    OK  /dev/$dev (acessível)"
+        else
+            echo "    !!  /dev/$dev (sem permissão; refaça login após instalar a regra udev)"
+        fi
+    else
+        echo "    --  nenhuma interface aa88:8666"
+    fi
+    echo
+
+    echo "[4] Sensores da CPU"
+    if sensor=$(find_sensor_driver); then
+        echo "    OK  driver $sensor"
+        local d label val
+        for d in /sys/class/hwmon/hwmon*; do
+            [[ "$(cat "$d/name" 2>/dev/null)" == "$sensor" ]] || continue
+            for f in "$d"/temp*_input; do
+                [[ -f "$f" ]] || continue
+                label=$(cat "${f/_input/_label}" 2>/dev/null)
+                val=$(cat "$f" 2>/dev/null)
+                [[ -n "$val" ]] && printf '        %-12s %d C\n' "${label:-$(basename "$f")}" "$((val / 1000))"
+            done
+        done
+    else
+        echo "    --  coretemp/k10temp não encontrado"
+        echo "        Intel: sudo modprobe coretemp | AMD: sudo modprobe k10temp"
+    fi
+    echo
+
+    echo "[5] Instalação"
+    [[ -f "$UDEV_RULE" ]] && echo "    OK  regra udev" || echo "    --  regra udev ausente"
+    if have_systemd; then
+        systemctl --user is-active --quiet "$SERVICE_NAME" \
+            && echo "    OK  serviço ativo" || echo "    --  serviço parado"
+    else
+        [[ -f "$AUTOSTART_PATH" ]] && echo "    OK  autostart .desktop" || echo "    --  sem systemd/autostart"
+    fi
+    echo
+
+    echo "[6] Teste de envio (42 C)"
+    if [[ -x "$BIN_PATH" ]] && [[ -n "${dev:-}" ]]; then
+        if "$BIN_PATH" --temp 42 --once; then
+            echo "    OK"
+        else
+            echo "    !!  falha ao escrever; teste com: sudo $BIN_PATH --temp 42 --once"
+        fi
+    else
+        echo "    --  pulado (binário ou dispositivo ausente)"
+    fi
+}
+
+do_status() {
+    echo "=== Rise Mode Linux Display v$VERSION ==="
+    [[ -x "$BIN_PATH" ]] && echo "Binário : $BIN_PATH" || echo "Binário : não instalado"
+    [[ -f "$UDEV_RULE" ]] && echo "Udev    : instalada" || echo "Udev    : ausente"
+    if have_systemd; then
+        echo "Serviço : $(systemctl --user is-active "$SERVICE_NAME" 2>/dev/null || echo inactive) / $(systemctl --user is-enabled "$SERVICE_NAME" 2>/dev/null || echo disabled)"
+    else
+        [[ -f "$AUTOSTART_PATH" ]] && echo "Autostart: ativo" || echo "Autostart: inativo"
+    fi
+    local dev sensor
+    dev=$(find_hidraw_dev 2>/dev/null) || dev=""
+    [[ -n "$dev" ]] && echo "Display : /dev/$dev" || echo "Display : não encontrado"
+    sensor=$(find_sensor_driver 2>/dev/null) || sensor=""
+    [[ -n "$sensor" ]] && echo "Sensor  : $sensor" || echo "Sensor  : não encontrado"
+}
+
+do_test() {
+    local t="${1:-}"
+    if [[ -z "$t" && -t 0 ]]; then
+        read -rp "Temperatura 0-99 [42]: " t || true
+    fi
+    t=${t:-42}
+    if ! [[ "$t" =~ ^[0-9]+$ ]] || (( 10#$t < 0 || 10#$t > 99 )); then
+        err "Temperatura inválida: use um número de 0 a 99."
+        return 1
+    fi
+    t=$((10#$t))
+    if [[ ! -x "$BIN_PATH" ]]; then
+        err "Binário não instalado. Rode: ./install.sh install"
+        return 1
+    fi
+    if "$BIN_PATH" --temp "$t" --once; then
+        return 0
+    fi
+    warn "Falhou. Sem permissão? Refaça login após instalar a regra udev ou use: sudo $BIN_PATH --temp $t --once"
+    return 1
+}
+
+do_enable() {
+    if [[ ! -x "$BIN_PATH" ]]; then
+        err "Instale primeiro: ./install.sh install"
+        return 1
+    fi
+    if have_systemd; then
+        write_service
+        rm -f "$AUTOSTART_PATH"
+        systemctl --user daemon-reload || return 1
+        systemctl --user enable "$SERVICE_NAME" || return 1
+        systemctl --user restart "$SERVICE_NAME" && log "Auto-start habilitado."
+    else
+        install_autostart
+    fi
+}
+
+do_disable() {
+    disable_service
+    log "Auto-start desabilitado."
+}
+
+# ============================================================
+# MENU
+# ============================================================
+
+main_menu() {
+    local choice confirm t
     while true; do
-        clear
-        echo -e "\033[1;36m╔══════════════════════════════════════════════════════════════╗"
-        echo "║  Rise Mode Linux Display — Gerenciador v1.0.0               ║"
-        echo "║  Rise Mode Aura Ice / Husky 7-seg Display                   ║"
-        echo "╚══════════════════════════════════════════════════════════════╝\033[0m"
-        echo ""
-        echo "  1) Instalação Completa"
+        clear 2>/dev/null || true
+        printf '%s' "$C_OK"
+        echo "=============================================================="
+        echo "  Rise Mode Linux Display — Gerenciador v$VERSION"
+        echo "  Rise Mode Aura Ice / Husky — display 7 segmentos"
+        echo "=============================================================="
+        printf '%s' "$C_OFF"
+        echo
+        echo "  1) Instalação completa"
         echo "  2) Atualizar"
         echo "  3) Desinstalar"
         echo "  4) Diagnóstico (doctor)"
-        echo "  5) Testar Temperatura"
-        echo "  6) Habilitar Auto-Start"
-        echo "  7) Desabilitar Auto-Start"
+        echo "  5) Testar temperatura"
+        echo "  6) Habilitar auto-start"
+        echo "  7) Desabilitar auto-start"
         echo "  8) Status"
         echo "  0) Sair"
-        echo ""
-        echo -n "Escolha [0-8]: "
-        read -r choice
+        echo
+        read -rp "Escolha [0-8]: " choice || return 0
         case "$choice" in
-            1) cmd_install ;;
-            2) cmd_update ;;
-            3) echo -n "Confirmar? [s/N]: "; read -r c; [[ "$c" =~ ^[sS]$ ]] && cmd_uninstall ;;
-            4) cmd_doctor ;;
-            5) echo -n "Temp [Enter=42]: "; read -r t; t=${t:-42}; [[ "$t" =~ ^[0-9]+$ ]] && [[ $t -ge 0 ]] && [[ $t -le 99 ]] && sudo "$HOME/.local/bin/rise-mode-lcd-x86_64" --temp "$t" --once || err "Inválido"; pause ;;
-            6) cmd_enable ;;
-            7) cmd_disable ;;
-            8) log "Status"; [[ -f "$HOME/.local/bin/rise-mode-lcd-x86_64" ]] && echo "✓ Bin" || echo "✗ Bin"; [[ -f /etc/udev/rules.d/99-rise-mode-lcd.rules ]] && echo "✓ Udev" || echo "✗ Udev"; systemctl --user is-enabled rise-mode-lcd >/dev/null 2>&1 && echo "✓ Sys" || echo "✗ Sys"; [[ -f "$HOME/.config/autostart/rise-mode-lcd.desktop" ]] && echo "✓ Auto" || echo "✗ Auto"; pause ;;
+            1) do_install; pause ;;
+            2) do_update; pause ;;
+            3)
+                read -rp "Confirmar remoção? [s/N]: " confirm || true
+                if [[ "$confirm" =~ ^[sS]$ ]]; then do_uninstall; else echo "Cancelado."; fi
+                pause
+                ;;
+            4) do_doctor; pause ;;
+            5) do_test; pause ;;
+            6) do_enable; pause ;;
+            7) do_disable; pause ;;
+            8) do_status; pause ;;
             0) exit 0 ;;
-            *) warn "Inválido"; sleep 1 ;;
+            *) warn "Opção inválida."; sleep 1 ;;
         esac
     done
 }
 
-pause() { read -rp $'\nPressione Enter para continuar...' _; }
+# ============================================================
+# ENTRADA
+# ============================================================
 
-log "Rise Mode Linux Display v1.0.0"
-log "Repo: https://github.com/SrPivete/risemode-linux-display"
-echo ""
-main_loop
+ACTION="${1:-}"
+case "$ACTION" in
+    "")
+        if [[ -t 0 ]]; then ACTION="menu"; else ACTION="install"; fi
+        ;;
+    --auto|auto|install) ACTION="install" ;;  # pipe: nunca abre menu
+    -h|--help|help) usage; exit 0 ;;
+    --interactive|interactive|menu) ACTION="menu" ;;
+    update|uninstall|remove|doctor|enable|disable|status|test) ;;
+    *) err "Opção desconhecida: $ACTION"; usage; exit 2 ;;
+esac
+
+# Menu precisa de stdin do terminal; quando veio de "curl | bash", reexecuta
+# a partir de um arquivo com stdin em /dev/tty.
+if [[ "$ACTION" == "menu" && ! -t 0 ]]; then
+    if [[ -r /dev/tty ]]; then
+        if [[ -f "$0" ]]; then
+            exec bash "$0" --interactive </dev/tty
+        fi
+        script_tmp=$(mktemp 2>/dev/null) || script_tmp=""
+        if [[ -n "$script_tmp" ]] && fetch "$RAW_URL/install.sh" "$script_tmp"; then
+            exec bash "$script_tmp" --interactive </dev/tty
+        fi
+        [[ -n "$script_tmp" ]] && rm -f "$script_tmp"
+    fi
+    warn "Sem terminal interativo; seguindo com a instalação automática."
+    ACTION="install"
+fi
+
+case "$ACTION" in
+    menu) main_menu ;;
+    install) do_install ;;
+    update) do_update ;;
+    uninstall|remove) do_uninstall ;;
+    doctor) do_doctor ;;
+    enable) do_enable ;;
+    disable) do_disable ;;
+    status) do_status ;;
+    test) do_test "${2:-}" ;;
+esac

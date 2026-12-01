@@ -1,5 +1,7 @@
 #!/bin/bash
-# build-appimage.sh — gera rise-mode-lcd-x86_64.AppImage no Linux (Debian/Ubuntu/Fedora/Arch)
+# build-appimage.sh — LEGADO: o binário atual não tem tray/AppImage.
+# Use ./build.sh para gerar dist/rise-mode-lcd-x86_64.
+# Mantido apenas como referência histórica.
 # Uso: chmod +x build-appimage.sh && ./build-appimage.sh [--debug]
 #       ou: curl -sSL <url> | bash -s -- --debug
 
