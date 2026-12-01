@@ -114,6 +114,10 @@ have_systemd() {
     command -v systemctl >/dev/null 2>&1 && systemctl --user show-environment >/dev/null 2>&1
 }
 
+have_systemd_system() {
+    command -v systemctl >/dev/null 2>&1 && systemctl show-environment >/dev/null 2>&1
+}
+
 pause() {
     [[ -t 0 ]] || return 0
     read -rp $'\nPressione Enter para continuar...' _ || true
@@ -278,7 +282,13 @@ EOF
 }
 
 install_service() {
-    if ! have_systemd; then
+    local has_systemd=0
+    if [[ "$INSTALL_MODE" == "system" ]]; then
+        have_systemd_system && has_systemd=1
+    else
+        have_systemd && has_systemd=1
+    fi
+    if ! ((has_systemd)); then
         if [[ "$INSTALL_MODE" == "system" ]]; then
             err "systemd não disponível; não é possível instalar serviço system-wide."
             return 1
@@ -303,7 +313,13 @@ install_service() {
 }
 
 disable_service() {
-    if have_systemd; then
+    local has_systemd=0
+    if [[ "$INSTALL_MODE" == "system" ]]; then
+        have_systemd_system && has_systemd=1
+    else
+        have_systemd && has_systemd=1
+    fi
+    if ((has_systemd)); then
         local systemctl_cmd="systemctl --user"
         if [[ "$INSTALL_MODE" == "system" ]]; then
             systemctl_cmd="systemctl"
@@ -340,7 +356,13 @@ do_install() {
 
 do_update() {
     install_binary || { err "Atualização falhou."; return 1; }
-    if have_systemd; then
+    local has_systemd=0
+    if [[ "$INSTALL_MODE" == "system" ]]; then
+        have_systemd_system && has_systemd=1
+    else
+        have_systemd && has_systemd=1
+    fi
+    if ((has_systemd)); then
         local systemctl_cmd="systemctl --user"
         if [[ "$INSTALL_MODE" == "system" ]]; then
             systemctl_cmd="systemctl"
@@ -409,7 +431,13 @@ do_doctor() {
 
     echo "[4] Instalação"
     [[ -f "$UDEV_RULE" ]] && echo "    OK  regra udev" || echo "    --  regra udev ausente"
-    if have_systemd; then
+    local has_systemd=0
+    if [[ "$INSTALL_MODE" == "system" ]]; then
+        have_systemd_system && has_systemd=1
+    else
+        have_systemd && has_systemd=1
+    fi
+    if ((has_systemd)); then
         local systemctl_cmd="systemctl --user"
         if [[ "$INSTALL_MODE" == "system" ]]; then
             systemctl_cmd="systemctl"
@@ -435,7 +463,13 @@ do_status() {
     echo "Modo: $INSTALL_MODE"
     [[ -x "$BIN_PATH" ]] && echo "Binário : $BIN_PATH" || echo "Binário : não instalado"
     [[ -f "$UDEV_RULE" ]] && echo "Udev    : instalada" || echo "Udev    : ausente"
-    if have_systemd; then
+    local has_systemd=0
+    if [[ "$INSTALL_MODE" == "system" ]]; then
+        have_systemd_system && has_systemd=1
+    else
+        have_systemd && has_systemd=1
+    fi
+    if ((has_systemd)); then
         local systemctl_cmd="systemctl --user"
         if [[ "$INSTALL_MODE" == "system" ]]; then
             systemctl_cmd="systemctl"
