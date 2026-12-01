@@ -1,3 +1,14 @@
+## Rise Mode Linux Display 0.2.11
+
+Higiene do CI / CI hygiene.
+
+### 🛠 Correções / Fixes (0.2.11)
+
+- `.deb` compilado com `--root-owner-group`: arquivos com dono `root:root` como manda o padrão Debian / `.deb` built with `--root-owner-group`: files owned by `root:root` as Debian requires
+- `actions/checkout` v4 → v7: elimina o warning de deprecação do Node.js 20 no CI / removes the Node.js 20 deprecation warning on CI
+
+---
+
 ## Rise Mode Linux Display 0.2.10
 
 Correção do build do .rpm no CI / .rpm CI build fix.
