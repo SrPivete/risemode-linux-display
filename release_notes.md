@@ -1,3 +1,17 @@
+## Rise Mode Linux Display 0.2.14
+
+Correção do "pisca brigando" — descoberta de hardware: o painel faz latch a ~1 Hz.
+Fixes the "fighting blink" — hardware discovery: the panel latches at ~1 Hz.
+
+### 🛠 Correções / Fixes (0.2.14)
+
+- **Descoberta em hardware real**: o display faz latch interno a ~1 Hz — frames sub-segundo (0,125–0,5s) "brigam" com o refresh do próprio painel e viram um mix ilegível (88/11/0) / **Real-hardware discovery**: the display latches at ~1 Hz — sub-second frames fight the panel refresh and become an illegible mix
+- Blinks voltam a alternar **1x por ciclo (1s)**, alinhados ao latch: E1 troca a cada 1s, E2 a cada 2s, E3 a cada 3s / blinks toggle once per loop cycle (1s), aligned with the latch: E1 every 1s, E2 every 2s, E3 every 3s
+- `--threshold` e `--heartbeat` alternam temp↔0 a cada 1s / threshold and heartbeat alternate temp↔0 every 1s
+- Mantido o contraste máximo `88↔11` (enviar 0 não apaga o fundo espelhado) / kept the max-contrast 88↔11
+
+---
+
 ## Rise Mode Linux Display 0.2.13
 
 Remoção da animação de boot / Boot animation removed.
