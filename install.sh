@@ -7,7 +7,7 @@
 
 set -uo pipefail
 
-VERSION="1.0.1"
+VERSION="1.0.2"
 REPO="SrPivete/risemode-linux-display"
 BIN="rise-mode-lcd-x86_64"
 
