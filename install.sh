@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install.sh — Rise Mode Linux Display v1.0.1
+# install.sh — Rise Mode Linux Display v1.0.2
 #
 # Auto:      curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | bash
 # Menu:      git clone https://github.com/SrPivete/risemode-linux-display && cd risemode-linux-display && ./install.sh
@@ -10,17 +10,17 @@ set -uo pipefail
 VERSION="1.0.2"
 REPO="SrPivete/risemode-linux-display"
 BIN="rise-mode-lcd-x86_64"
+SHA256_EXPECTED="26fa0bc616a0294a516c2abce710aeab04d0b162d0c5f6aa90671fac5e39c236"
 
 # Modo de instalação: user (padrão) ou system (--system)
 INSTALL_MODE="user"
 
-# Configurações por modo
 set_paths() {
     if [[ "$INSTALL_MODE" == "system" ]]; then
         BIN_DIR="/usr/bin"
         SERVICE_DIR="/etc/systemd/system"
         SERVICE_NAME="rise-mode-lcd.service"
-        AUTOSTART_DIR=""  # não usa autostart no modo system
+        AUTOSTART_DIR=""
     else
         BIN_DIR="$HOME/.local/bin"
         SERVICE_DIR="$HOME/.config/systemd/user"
@@ -35,7 +35,6 @@ set_paths() {
     RELEASE_URL="https://github.com/$REPO/releases/latest/download"
 }
 
-# Inicializa paths
 set_paths
 
 if [[ -t 1 ]]; then
@@ -81,7 +80,6 @@ as_root() {
 }
 
 fetch() {
-    # fetch URL DESTINO
     if command -v curl >/dev/null 2>&1; then
         curl -fsSL --connect-timeout 15 "$1" -o "$2"
     elif command -v wget >/dev/null 2>&1; then
@@ -93,7 +91,6 @@ fetch() {
 }
 
 fetch_source() {
-    # O raw pode ficar em cache por alguns minutos; a API entrega o commit atual.
     if command -v curl >/dev/null 2>&1; then
         if curl -fsSL --connect-timeout 15 \
             -H "Accept: application/vnd.github.raw" \
@@ -103,6 +100,21 @@ fetch_source() {
         fi
     fi
     fetch "$RAW_URL/src/main.c" "$1" 2>/dev/null && grep -q 'int main' "$1"
+}
+
+sha256_check() {
+    local file="$1" expected="$2"
+    if ! command -v sha256sum >/dev/null 2>&1; then
+        warn "sha256sum não disponível; pulando verificação de integridade"
+        return 0
+    fi
+    local actual
+    actual=$(sha256sum "$file" | cut -d' ' -f1)
+    if [[ "$actual" != "$expected" ]]; then
+        err "Checksum SHA256 não confere: esperado $expected, obtido $actual"
+        return 1
+    fi
+    return 0
 }
 
 is_elf() {
@@ -122,10 +134,6 @@ pause() {
     [[ -t 0 ]] || return 0
     read -rp $'\nPressione Enter para continuar...' _ || true
 }
-
-# ============================================================
-# BINÁRIO
-# ============================================================
 
 find_cc() {
     if [[ -n "${CC:-}" ]] && command -v "$CC" >/dev/null 2>&1; then
@@ -165,6 +173,10 @@ download_release() {
         rm -f "$tmp"
         return 1
     fi
+    if ! sha256_check "$tmp" "$SHA256_EXPECTED"; then
+        rm -f "$tmp"
+        return 1
+    fi
     chmod +x "$tmp"
     mv -f "$tmp" "$BIN_PATH"
     log "Binário instalado em $BIN_PATH"
@@ -179,7 +191,6 @@ compile_source() {
     logfile="$tmpdir/build.log"
     tmpbin="$BIN_DIR/.$BIN.build"
 
-    # Quem clonou o repositório compila o fonte local (sem depender do raw).
     self_dir=""
     if [[ -f "$0" ]]; then
         self_dir=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
@@ -202,7 +213,7 @@ compile_source() {
     fi
 
     log "Compilando (isso leva alguns segundos)..."
-    if ! "$compiler" -std=c11 -O2 -Wall -Wextra -o "$tmpbin" "$src" 2>"$logfile"; then
+    if ! "$compiler" -std=c11 -O2 -Wall -Wextra -fstack-protector-strong -D_FORTIFY_SOURCE=2 -o "$tmpbin" "$src" 2>"$logfile"; then
         err "Falha na compilação:"
         tail -n 15 "$logfile" >&2
         rm -rf "$tmpdir"
@@ -223,10 +234,6 @@ install_binary() {
     warn "Release indisponível; compilando do código-fonte..."
     compile_source
 }
-
-# ============================================================
-# UDEV / SERVIÇO / AUTOSTART
-# ============================================================
 
 install_udev() {
     if [[ ! -d /etc/udev/rules.d ]]; then
@@ -298,7 +305,7 @@ install_service() {
         return 0
     fi
     write_service
-    rm -f "$AUTOSTART_PATH"   # evita dois processos disputando o display
+    rm -f "$AUTOSTART_PATH"
     local systemctl_cmd="systemctl --user"
     if [[ "$INSTALL_MODE" == "system" ]]; then
         systemctl_cmd="systemctl"
@@ -331,10 +338,6 @@ disable_service() {
         rm -f "$AUTOSTART_PATH"
     fi
 }
-
-# ============================================================
-# AÇÕES
-# ============================================================
 
 do_install() {
     log "=== Rise Mode Linux Display v$VERSION ==="
@@ -394,10 +397,6 @@ do_uninstall() {
     fi
     log "Removido."
 }
-
-# ============================================================
-# DIAGNÓSTICO
-# ============================================================
 
 do_doctor() {
     echo "=== Diagnóstico Rise Mode Linux Display ==="
@@ -459,7 +458,6 @@ do_doctor() {
 }
 
 do_status() {
-    # Auto-detecta modo: se binário em /usr/bin e service em /etc/systemd/system -> system
     local detected_mode="$INSTALL_MODE"
     if [[ "$INSTALL_MODE" == "user" ]] && [[ -f "/usr/bin/$BIN" ]] && [[ -f "/etc/systemd/system/$SERVICE_NAME" ]]; then
         detected_mode="system"
@@ -525,10 +523,6 @@ do_disable() {
     log "Auto-start desabilitado."
 }
 
-# ============================================================
-# MENU
-# ============================================================
-
 main_menu() {
     local choice confirm t
     while true; do
@@ -570,11 +564,6 @@ main_menu() {
     done
 }
 
-# ============================================================
-# ENTRADA
-# ============================================================
-
-# Processa --system antes do resto
 for arg in "$@"; do
     if [[ "$arg" == "--system" ]]; then
         INSTALL_MODE="system"
@@ -588,16 +577,14 @@ case "$ACTION" in
     "")
         if [[ -t 0 ]]; then ACTION="menu"; else ACTION="install"; fi
         ;;
-    --auto|auto|install) ACTION="install" ;;  # pipe: nunca abre menu
+    --auto|auto|install) ACTION="install" ;;
     -h|--help|help) usage; exit 0 ;;
     --interactive|interactive|menu) ACTION="menu" ;;
-    --system) ACTION="install" ;;  # install --system
+    --system) ACTION="install" ;;
     update|uninstall|remove|doctor|enable|disable|status|test) ;;
     *) err "Opção desconhecida: $ACTION"; usage; exit 2 ;;
 esac
 
-# Menu precisa de stdin do terminal; quando veio de "curl | bash", reexecuta
-# a partir de um arquivo com stdin em /dev/tty.
 if [[ "$ACTION" == "menu" && ! -t 0 ]]; then
     if [[ -r /dev/tty ]]; then
         if [[ -f "$0" ]]; then

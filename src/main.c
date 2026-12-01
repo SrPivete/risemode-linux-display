@@ -2,9 +2,8 @@
  * rise-mode-lcd — CPU temperature on Rise Mode Aura Ice 7-segment display
  * Linux only, static binary, zero deps.
  *
- * Protocol: USB HID 0xAA88:0x8666. O descritor desta unidade anuncia um
- * output report de 11 bytes; byte[1]=temp °C (0-99). O modo --report 24
- * cobre a variante encontrada na engenharia reversa.
+ * Protocol: USB HID 0xAA88:0x8666. Descriptor announces 11-byte output report;
+ * byte[1] = temp °C (0-99). --report 24/both tests reverse-engineered variant.
  */
 
 #define _GNU_SOURCE
@@ -12,6 +11,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -26,8 +26,13 @@
 #define PID 0x8666
 #define REPORT_SIZE 24
 #define INTERVAL_MS 1000
+#define TEST_LOCK_TTL 5
 
 struct hid_desc { int out_len, out_id; };
+
+static volatile sig_atomic_t g_shutdown = 0;
+
+static void sig_handler(int sig) { (void)sig; g_shutdown = 1; }
 
 static void log_msg(const char *fmt, ...)
 {
@@ -38,13 +43,13 @@ static void log_msg(const char *fmt, ...)
 
 static int read_file(const char *path, char *buf, size_t n)
 {
-    int fd = open(path, O_RDONLY);
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return -1;
     ssize_t r = read(fd, buf, n - 1);
     close(fd);
     if (r <= 0) return -1;
-    buf[r] = 0;
-    while (r && (buf[r-1]=='\n'||buf[r-1]=='\r'||buf[r-1]==' '||buf[r-1]=='\t')) buf[--r]=0;
+    buf[r] = '\0';
+    while (r && (buf[r-1]=='\n'||buf[r-1]=='\r'||buf[r-1]==' '||buf[r-1]=='\t')) buf[--r] = '\0';
     return (int)r;
 }
 
@@ -59,7 +64,7 @@ static long read_long(const char *path, long def)
 
 static int write_file(const char *path, const char *s)
 {
-    int fd = open(path, O_WRONLY|O_CREAT|O_TRUNC, 0644);
+    int fd = open(path, O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC, 0644);
     if (fd < 0) return -1;
     size_t n = strlen(s), o = 0;
     while (o < n) { ssize_t w = write(fd, s+o, n-o); if (w<=0) {close(fd);return -1;} o+=w; }
@@ -69,7 +74,7 @@ static int write_file(const char *path, const char *s)
 static int mkdir_p(const char *p)
 {
     char t[PATH_MAX]; char *q;
-    if (snprintf(t,sizeof t,"%s",p)>= (int)sizeof t) return -1;
+    if (snprintf(t,sizeof t,"%s",p) >= (int)sizeof t) return -1;
     for (q=t+1;*q;q++) if(*q=='/'){*q=0;if(mkdir(t,0755)&&errno!=EEXIST)return -1;*q='/';}
     return mkdir(t,0755)&&errno!=EEXIST?-1:0;
 }
@@ -81,8 +86,8 @@ static int same_file(const char *a, const char *b)
 
 static int copy_file(const char *s, const char *d, mode_t m)
 {
-    int in=open(s,O_RDONLY); if(in<0)return -1;
-    int out=open(d,O_WRONLY|O_CREAT|O_TRUNC,m); if(out<0){close(in);return -1;}
+    int in=open(s,O_RDONLY|O_CLOEXEC); if(in<0)return -1;
+    int out=open(d,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC,m); if(out<0){close(in);return -1;}
     char buf[65536]; ssize_t r;
     while((r=read(in,buf,sizeof buf))>0){ssize_t o=0;while(o<r){ssize_t w=write(out,buf+o,r-o);if(w<=0){close(in);close(out);return -1;}o+=w;}}
     close(in); close(out); return r<0?-1:chmod(d,m);
@@ -116,7 +121,7 @@ static int get_hid_info(const char *sys, char *dev, size_t dn, struct hid_desc *
     const char *b=strrchr(sys,'/'); snprintf(dev,dn,"/dev/%s",b?b+1:sys);
     memset(hd,0,sizeof*hd);
     snprintf(p,sizeof p,"%s/device/report_descriptor",sys);
-    int fd=open(p,O_RDONLY); if(fd>=0){uint8_t buf[4096]; ssize_t n=read(fd,buf,sizeof buf);close(fd);if(n>0)parse_hid_desc(buf,n,hd);}
+    int fd=open(p,O_RDONLY|O_CLOEXEC); if(fd>=0){uint8_t buf[4096]; ssize_t n=read(fd,buf,sizeof buf);close(fd);if(n>0)parse_hid_desc(buf,n,hd);}
     return 1;
 }
 
@@ -126,7 +131,7 @@ static int find_hidraw(const char *forced, char *dev, size_t dn, struct hid_desc
     if(forced){ char sys[PATH_MAX],p[PATH_MAX]; const char *b=strrchr(forced,'/'); const char *name=b?b+1:forced;
         snprintf(dev,dn,"/dev/%s",name); snprintf(sys,sizeof sys,"/sys/class/hidraw/%s",name);
         snprintf(p,sizeof p,"%s/device/report_descriptor",sys);
-        int fd=open(p,O_RDONLY); if(fd>=0){uint8_t buf[4096]; ssize_t n=read(fd,buf,sizeof buf);close(fd);if(n>0)parse_hid_desc(buf,n,hd);}
+        int fd=open(p,O_RDONLY|O_CLOEXEC); if(fd>=0){uint8_t buf[4096]; ssize_t n=read(fd,buf,sizeof buf);close(fd);if(n>0)parse_hid_desc(buf,n,hd);}
         return 1;
     }
     DIR *d=opendir("/sys/class/hidraw"); if(!d)return 0;
@@ -146,7 +151,7 @@ static int open_hidraw(const char *dev)
     int fd=open(dev,O_RDWR|O_CLOEXEC); if(fd<0)fd=open(dev,O_WRONLY|O_CLOEXEC); return fd;
 }
 
-/* Modos de envio, para diagnosticar o tamanho real do report. */
+/* ---------- HID report modes ---------- */
 enum { REPORT_AUTO=0, REPORT_DESC=1, REPORT_24=2, REPORT_BOTH=3 };
 
 static const char *report_name(int mode)
@@ -170,56 +175,63 @@ static int parse_report(const char *s)
 
 static int write_report(int fd, int len, const uint8_t *buf)
 {
-    ssize_t n=write(fd,buf,(size_t)len);
-    return n==len?0:-1;
+    size_t total=0;
+    while(total < (size_t)len){
+        ssize_t n=write(fd, buf+total, len-total);
+        if(n<0){
+            if(errno==EINTR) continue;
+            return -1;
+        }
+        total+=n;
+    }
+    return 0;
 }
 
 static int send_temp(int fd, int sz, int id, int temp, int mode)
 {
     if(temp<0)temp=0; if(temp>99)temp=99;
-    uint8_t buf[REPORT_SIZE]={0}; buf[0]=(uint8_t)id; buf[1]=(uint8_t)temp;
-    int desc=(sz>0&&sz<=REPORT_SIZE)?sz:REPORT_SIZE;
+    uint8_t buf[REPORT_SIZE]={0};
+    int has_id = (id != 0);
+    int payload_idx = has_id ? 1 : 0;
+    buf[payload_idx] = (uint8_t)temp;
+    if(has_id) buf[0] = (uint8_t)id;
 
-    /* O descritor HID desta unidade anuncia 11 bytes; a engenharia reversa
-       achou um buffer de 24. O padrão usa o descritor (o que o driver Windows
-       realmente envia) e só tenta 24 se o kernel recusar. */
+    int desc = (sz>0 && sz<=REPORT_SIZE) ? sz : REPORT_SIZE;
+    int payload_len = has_id ? desc : (desc > 0 ? desc - 1 : 0);
+
     switch(mode){
     case REPORT_DESC:
-        return write_report(fd,desc,buf);
+        return write_report(fd, has_id ? desc : payload_len, buf);
     case REPORT_24:
-        return write_report(fd,REPORT_SIZE,buf);
+        return write_report(fd, REPORT_SIZE, buf);
     case REPORT_BOTH:
-        { int ok=0;
-          if(write_report(fd,REPORT_SIZE,buf)==0)ok=1;
-          if(desc<REPORT_SIZE&&write_report(fd,desc,buf)==0)ok=1;
-          return ok?0:-1; }
+        if(write_report(fd, REPORT_SIZE, buf)==0) return 0;
+        return write_report(fd, has_id ? desc : payload_len, buf);
     default:
-        if(desc<REPORT_SIZE&&write_report(fd,desc,buf)==0)return 0;
-        return write_report(fd,REPORT_SIZE,buf);
+        if(desc<REPORT_SIZE && write_report(fd, has_id ? desc : payload_len, buf)==0) return 0;
+        return write_report(fd, REPORT_SIZE, buf);
     }
 }
 
-/* Um --once avisa o daemon para não sobrescrever o valor de teste por 5s. */
+/* ---------- Test lock (--once pauses daemon) ---------- */
 static void test_lock_path(char *p, size_t n)
 {
-    /* Caminho fixo: o daemon e o --once podem rodar com usuários diferentes
-       (ex.: sudo) e precisam enxergar o mesmo aviso. */
-    snprintf(p,n,"/tmp/rise-mode-lcd.test");
+    snprintf(p, n, "/tmp/rise-mode-lcd-%u.test", (unsigned)getuid());
 }
 
 static void mark_test(void)
 {
     char p[PATH_MAX]; test_lock_path(p,sizeof p);
-    int fd=open(p,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC|O_NOFOLLOW,0666);
-    if(fd>=0){ if(write(fd,"1",1)<0){} close(fd); }
+    int fd=open(p,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0600);
+    if(fd>=0){ write(fd,"1",1); close(fd); }
 }
 
 static int test_active(void)
 {
     char p[PATH_MAX]; struct stat st;
     test_lock_path(p,sizeof p);
-    if(stat(p,&st)!=0)return 0;
-    return time(NULL)-st.st_mtime<5;
+    if(stat(p,&st)!=0) return 0;
+    return time(NULL)-st.st_mtime < TEST_LOCK_TTL;
 }
 
 /* ---------- CPU temperature ---------- */
@@ -287,17 +299,12 @@ static int blink_err(int code)
     static int phase=0, step=0; time_t now=time(NULL); static time_t last=0;
     if(now==last)return 0; last=now;
     const int on=88;
-    /* patterns per second */
-    if(code==1){ /* E1: 1 long pulse */
-        return (phase++%4<2)?on:0;
-    }else if(code==2){ /* E2: 2 short */
-        return (step++%8<1||(step%8>2&&step%8<3))?on:0;
-    }else{ /* E3: 3 short */
-        return (step++%12<1||(step%12>2&&step%12<3)||(step%12>4&&step%12<5))?on:0;
-    }
+    if(code==1){ return (phase++%4<2)?on:0; }
+    else if(code==2){ return (step++%8<1||(step%8>2&&step%8<3))?on:0; }
+    else{ return (step++%12<1||(step%12>2&&step%12<3)||(step%12>4&&step%12<5))?on:0; }
 }
 
-/* ---------- Install / Uninstall ---------- */
+/* ---------- Install / Uninstall (via --install/--uninstall flags) ---------- */
 static int do_install(int rm)
 {
     const char *h=getenv("HOME"), *ai=getenv("APPIMAGE");
@@ -355,6 +362,9 @@ static void usage(const char *a)
 
 int main(int argc,char **argv)
 {
+    signal(SIGTERM, sig_handler);
+    signal(SIGINT, sig_handler);
+
     int once=0,probe=0,inst=0,uninst=0,interval=INTERVAL_MS,forced_temp=-1,threshold=-1,heartbeat=0,report_mode=REPORT_AUTO; const char *forced_dev=NULL;
     for(int i=1;i<argc;i++){
         if(!strcmp(argv[i],"--once"))once=1;
@@ -388,6 +398,8 @@ int main(int argc,char **argv)
     if(dev[0]){fd=open_hidraw(dev); if(fd>=0)boot_anim(fd,sz,hd.out_id,report_mode); else fd=-1;}
 
     for(;;){
+        if(g_shutdown) break;
+
         int temp=0; float t;
         err=0;
         if(forced_temp>=0)temp=forced_temp;
@@ -406,6 +418,11 @@ int main(int argc,char **argv)
         if(fd>=0){if(!test_active()&&send_temp(fd,sz,hd.out_id,temp,report_mode)<0){close(fd);fd=-1;dev[0]=0;}}
         else if(!dev[0])find_hidraw(forced_dev,dev,sizeof dev,&hd);
 
-        struct timespec ts={interval/1000,(long)(interval%1000)*1000000L}; nanosleep(&ts,NULL);
+        struct timespec ts={interval/1000,(long)(interval%1000)*1000000L};
+        while(nanosleep(&ts,&ts)==-1 && errno==EINTR && !g_shutdown);
+        if(g_shutdown) break;
     }
+
+    if(fd>=0) close(fd);
+    return 0;
 }

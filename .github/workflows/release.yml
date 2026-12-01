@@ -22,9 +22,9 @@ jobs:
 
       - name: Compilar binários estáticos
         run: |
-          zig cc -target x86_64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -static -s \
+          zig cc -target x86_64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -static -s \
             -o rise-mode-lcd-x86_64 src/main.c
-          zig cc -target x86_64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -g \
+          zig cc -target x86_64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -g \
             -o rise-mode-lcd-x86_64-debug src/main.c
           file rise-mode-lcd-x86_64
 
