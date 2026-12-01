@@ -37,17 +37,24 @@ jobs:
         run: |
           echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
 
-      - name: Construir pacote .deb
+      - name: Preparar e construir pacote .deb
         run: |
+          set -euxo pipefail
           # Garantir permissões corretas nos scripts de manutenção
           chmod 755 packaging/deb/DEBIAN/postinst packaging/deb/DEBIAN/prerm packaging/deb/DEBIAN/postrm
+          ls -la packaging/deb/DEBIAN/
+          # Copiar binário
           cp rise-mode-lcd-x86_64 packaging/deb/usr/bin/rise-mode-lcd-x86_64
+          # Ajustar versão
           sed -i "s/^Version:.*/Version: ${VERSION}-1/" packaging/deb/DEBIAN/control
+          cat packaging/deb/DEBIAN/control | head -n 3
+          # Construir .deb
           dpkg-deb --build packaging/deb "rise-mode-lcd_${VERSION}-1_amd64.deb"
           file "rise-mode-lcd_${VERSION}-1_amd64.deb"
 
       - name: Construir pacote .rpm
         run: |
+          set -euxo pipefail
           mkdir -p rpmbuild/{SOURCES,SPECS,BUILD,RPMS/x86_64,SRPMS}
           cp rise-mode-lcd-x86_64 rpmbuild/SOURCES/
           cp packaging/rpm/rise-mode-lcd.service rpmbuild/SOURCES/
