@@ -459,27 +459,36 @@ do_doctor() {
 }
 
 do_status() {
+    # Auto-detecta modo: se binário em /usr/bin e service em /etc/systemd/system -> system
+    local detected_mode="$INSTALL_MODE"
+    if [[ "$INSTALL_MODE" == "user" ]] && [[ -f "/usr/bin/$BIN" ]] && [[ -f "/etc/systemd/system/$SERVICE_NAME" ]]; then
+        detected_mode="system"
+    fi
     echo "=== Rise Mode Linux Display v$VERSION ==="
-    echo "Modo: $INSTALL_MODE"
-    [[ -x "$BIN_PATH" ]] && echo "Binário : $BIN_PATH" || echo "Binário : não instalado"
+    echo "Modo: $detected_mode"
+    local bin_path="$BIN_PATH"
+    if [[ "$detected_mode" == "system" ]]; then
+        bin_path="/usr/bin/$BIN"
+    fi
+    [[ -x "$bin_path" ]] && echo "Binário : $bin_path" || echo "Binário : não instalado"
     [[ -f "$UDEV_RULE" ]] && echo "Udev    : instalada" || echo "Udev    : ausente"
     local has_systemd=0
-    if [[ "$INSTALL_MODE" == "system" ]]; then
+    if [[ "$detected_mode" == "system" ]]; then
         have_systemd_system && has_systemd=1
     else
         have_systemd && has_systemd=1
     fi
     if ((has_systemd)); then
         local systemctl_cmd="systemctl --user"
-        if [[ "$INSTALL_MODE" == "system" ]]; then
+        if [[ "$detected_mode" == "system" ]]; then
             systemctl_cmd="systemctl"
         fi
         echo "Serviço : $($systemctl_cmd is-active "$SERVICE_NAME" 2>/dev/null || echo inactive) / $($systemctl_cmd is-enabled "$SERVICE_NAME" 2>/dev/null || echo disabled)"
     else
         [[ -f "$AUTOSTART_PATH" ]] && echo "Autostart: ativo" || echo "Autostart: inativo"
     fi
-    if [[ -x "$BIN_PATH" ]]; then
-        "$BIN_PATH" --probe 2>/dev/null | grep -E '=> CPU|match' | sed 's/^ */  /' || true
+    if [[ -x "$bin_path" ]]; then
+        "$bin_path" --probe 2>/dev/null | grep -E '=> CPU|match' | sed 's/^ */  /' || true
     fi
 }
 
