@@ -11,9 +11,12 @@
 #include <unistd.h>
 
 /* ---------- HID report descriptor parser ---------- */
+#define HID_MAX_ITEMS 32   /* distinct output report ids tracked */
+#define HID_MAX_BITS  65536 /* cap for malformed size*count */
+
 static void parse_hid_desc(const uint8_t *d, size_t n, struct hid_desc *r)
 {
-    struct { int id, bits; } out[32]; int noc=0, id=0, has_id=0, best=0; uint32_t sz=0, cnt=0;
+    struct { int id, bits; } out[HID_MAX_ITEMS]; int noc=0, id=0, has_id=0, best=0; uint32_t sz=0, cnt=0;
     r->out_len=0; r->out_id=0;
     for (size_t i=0;i<n;) {
         uint8_t p=d[i++]; int k; uint32_t v=0;
@@ -23,7 +26,7 @@ static void parse_hid_desc(const uint8_t *d, size_t n, struct hid_desc *r)
         for(int j=0;j<k;j++) v|=(uint32_t)d[i+j]<<(8*j);
         i+=k;
         if(tp==1){ if(tg==7)sz=v; else if(tg==9)cnt=v; else if(tg==8){id=(int)v;has_id=1;} }
-        else if(tp==0&&tg==9){ uint64_t b=(uint64_t)sz*cnt; if(b>65536)b=65536; /* malformed descriptor cannot overflow */ int j=0; while(j<noc&&out[j].id!=id)j++; if(j==noc&&noc<32){out[noc].id=id;out[noc].bits=0;noc++;} if(j<noc)out[j].bits+=(int)b; }
+        else if(tp==0&&tg==9){ uint64_t b=(uint64_t)sz*cnt; if(b>HID_MAX_BITS)b=HID_MAX_BITS; int j=0; while(j<noc&&out[j].id!=id)j++; if(j==noc&&noc<HID_MAX_ITEMS){out[noc].id=id;out[noc].bits=0;noc++;} if(j<noc)out[j].bits+=(int)b; }
     }
     for(int j=0;j<noc;j++) if(out[j].bits>best){best=out[j].bits;r->out_id=out[j].id;}
     if(best) r->out_len=(int)((best+7)/8)+1;

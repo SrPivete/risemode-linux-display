@@ -87,6 +87,26 @@ static void test_hid(void)
         CHECK(read(p[0], buf, sizeof buf) == REPORT_SIZE);
         CHECK(buf[0] == 99 && buf[1] == 0);
 
+        /* descriptor report (11 bytes announced): id present -> 11 bytes */
+        CHECK(send_temp(p[1], 11, 1, 42, REPORT_DESC) == 0);
+        CHECK(read(p[0], buf, sizeof buf) == 11);
+        CHECK(buf[0] == 1 && buf[1] == 42 && buf[2] == 0);
+
+        /* no report id: payload only -> desc-1 bytes */
+        CHECK(send_temp(p[1], 11, 0, 42, REPORT_DESC) == 0);
+        CHECK(read(p[0], buf, sizeof buf) == 10);
+        CHECK(buf[0] == 42 && buf[1] == 0);
+
+        /* auto prefers the shorter descriptor report when it fits */
+        CHECK(send_temp(p[1], 11, 1, 42, REPORT_AUTO) == 0);
+        CHECK(read(p[0], buf, sizeof buf) == 11);
+        CHECK(buf[0] == 1 && buf[1] == 42);
+
+        /* both succeeds with the 24-byte write on a pipe */
+        CHECK(send_temp(p[1], 11, 1, 42, REPORT_BOTH) == 0);
+        CHECK(read(p[0], buf, sizeof buf) == REPORT_SIZE);
+        CHECK(buf[0] == 1 && buf[1] == 42);
+
         close(p[0]);
         close(p[1]);
     }
