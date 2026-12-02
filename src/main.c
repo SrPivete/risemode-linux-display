@@ -32,7 +32,7 @@
 #include "sensors.h"
 #include "util.h"
 
-#define INTERVAL_MS 1000
+#define INTERVAL_MS 1000 /* official driver uses a 1000 ms timer (docs/OFFICIAL-BEHAVIOR.md) */
 #define TEST_LOCK_TTL 5
 
 static volatile sig_atomic_t g_shutdown = 0;

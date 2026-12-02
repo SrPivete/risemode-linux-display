@@ -13,6 +13,8 @@ Linux daemon that shows the **CPU temperature** on the 7-segment display of the 
 
 This project was born from **reverse engineering** of the official Windows software ("Rise Mode Temp CPU Driver R2.2") using **REA (Reverse Engineering Analyzer)** from the [morluto/rea](https://github.com/morluto/rea) GitHub repository. The protocol comes from the original driver; architecture and code were developed with AI assistance ([OpenCode](https://opencode.ai) using Free models) and **validated on real hardware** by a human.
 
+Timing and packet details recovered from the original driver are documented in [`docs/OFFICIAL-BEHAVIOR.md`](docs/OFFICIAL-BEHAVIOR.md).
+
 ## Features
 
 - **Real CPU temperature**: Intel uses the average of `Core N` (`coretemp`); AMD uses `Tdie`/`Tccd`, with `Tctl` as fallback (`k10temp`/`zenpower`)
@@ -33,7 +35,7 @@ src/
   util.c/.h   — logging and sysfs file helpers
 install.sh    — universal installer (kept as a single file on purpose: curl | bash)
 packaging/    — .deb and .rpm payloads
-docs/         — architecture notes
+docs/         — architecture notes and official-driver analysis
 ```
 
 ## Installation

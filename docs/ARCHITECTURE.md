@@ -21,10 +21,14 @@ main.c ──► hid.c ──► /dev/hidrawN (USB HID, VID 0xAA88 PID 0x8666)
 
 ## Panel behavior (learned on real hardware)
 
-- The panel **latches at ~1 Hz**. Writes faster than that fight the display's own refresh and render an illegible mix. Every visual effect therefore toggles once per loop iteration (default 1s).
+- The panel **latches at ~1 Hz**. Writes faster than that fight the display's own refresh and render an illegible mix. Every visual effect therefore toggles once per loop iteration (default 1s). This matches the official driver: its WinForms timer ticks every 1000 ms and writes every tick, with no change detection (see [`OFFICIAL-BEHAVIOR.md`](OFFICIAL-BEHAVIOR.md)).
 - Sending `0` does **not** blank the mirrored LED panel (`00` stays lit, 12 of 14 segments) — error blinks alternate `88`↔`11` for maximum segment contrast (14 vs 4).
 - Error codes are told apart by rhythm, not pattern: E1 toggles every 1s, E2 every 2s, E3 every 3s. The exact code also goes to the journal via `--probe`.
 - A boot animation was tried and removed: at 12 ms/step the panel flickered; at 30 ms/step it was too slow to be worth it.
+
+## See also
+
+- [`OFFICIAL-BEHAVIOR.md`](OFFICIAL-BEHAVIOR.md) — REA findings on the official Windows driver: 1 Hz timer, `tifPipe` architecture and packet layout.
 
 ## Build
 
