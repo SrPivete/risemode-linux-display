@@ -77,6 +77,7 @@ static int write_report(int fd, int len, const uint8_t *buf)
             if(errno==EINTR) continue;
             return -1;
         }
+        if(n==0) return -1; /* no progress; avoid spinning forever */
         total+=n;
     }
     return 0;

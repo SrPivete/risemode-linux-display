@@ -49,7 +49,8 @@ static void test_lock_path(char *p, size_t n)
 static void mark_test(void)
 {
     char p[PATH_MAX]; test_lock_path(p,sizeof p);
-    int fd=open(p,O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW,0600);
+    /* O_TRUNC: refresh the mtime even when a previous --once left the file */
+    int fd=open(p,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC|O_NOFOLLOW,0600);
     if(fd>=0){ write(fd,"1",1); close(fd); }
 }
 
@@ -57,7 +58,7 @@ static int test_active(void)
 {
     char p[PATH_MAX]; struct stat st;
     test_lock_path(p,sizeof p);
-    if(stat(p,&st)!=0) return 0;
+    if(lstat(p,&st)!=0) return 0;
     return time(NULL)-st.st_mtime < TEST_LOCK_TTL;
 }
 
@@ -78,7 +79,7 @@ static void do_probe(int report_mode)
         char sys[PATH_MAX],p[PATH_MAX],ue[512]; unsigned bus,vid,pid; char *h;
         snprintf(sys,sizeof sys,"/sys/class/hidraw/%s",e->d_name); snprintf(p,sizeof p,"%s/device/uevent",sys);
         if(read_file(p,ue,sizeof ue)<0)continue; h=strstr(ue,"HID_ID="); if(!h||sscanf(h+7,"%x:%x:%x",&bus,&vid,&pid)!=3)continue;
-        if(vid==VID&&pid==PID){char dv[PATH_MAX]; struct hid_desc hd; get_hid_info(sys,dv,sizeof dv,&hd);
+        if(vid==VID&&pid==PID){char dv[PATH_MAX]={0}; struct hid_desc hd={0}; if(!get_hid_info(sys,dv,sizeof dv,&hd))continue;
             printf("  %-14s %04x:%04x  desc=%d id=%d mode=%s  <-- match\n",dv,vid,pid,hd.out_len,hd.out_id,report_name(report_mode));}
         else printf("  /dev/%-9s %04x:%04x\n",e->d_name,vid,pid);
     } closedir(d);
@@ -125,7 +126,7 @@ int main(int argc,char **argv)
         if(g_shutdown) break;
 
         if(fd<0&&dev[0])fd=open_hidraw(dev);
-        if(fd<0&&!dev[0])find_hidraw(forced_dev,dev,sizeof dev,&hd);
+        if(fd<0&&!dev[0]){find_hidraw(forced_dev,dev,sizeof dev,&hd); sz=hd.out_len?hd.out_len:REPORT_SIZE;}
 
         int temp=0, code=0; float t;
         if(forced_temp>=0)temp=forced_temp;

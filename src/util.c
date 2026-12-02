@@ -17,6 +17,7 @@ void log_msg(const char *fmt, ...)
 
 int read_file(const char *path, char *buf, size_t n)
 {
+    if (n == 0) return -1;
     int fd = open(path, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return -1;
     ssize_t r = read(fd, buf, n - 1);
