@@ -1,3 +1,25 @@
+## Rise Mode Linux Display 0.3.3
+
+Robustez do instalador, testes com gcc e documentação de compatibilidade. Ainda pré-1.0.
+Installer robustness, gcc builds and compatibility documentation. Still pre-1.0.
+
+### Novidades / What's new (0.3.3)
+
+- **Compatibilidade documentada**: testado no Husky Glacier 240 mm ARGB (HWT600PT); funciona com water coolers e air coolers da Rise Mode e da Husky que tenham o display numérico de temperatura da CPU / documented compatibility: tested on the Husky Glacier 240 mm ARGB (HWT600PT); works with Rise Mode and Husky coolers that have the numeric CPU temperature display
+- CI: compila com **gcc `-Werror`** além do zig (musl estático) / CI now builds with gcc `-Werror` in addition to zig (static musl)
+- `--probe` reescrito e endurecido: sem uso de memória não inicializada, sem `closedir(NULL)`, buffers dimensionados / probe rewritten and hardened
+- `install.sh`: fallback de compilação baixa o código **da tag da versão**, não do `main` / source fallback downloads the code from the version tag, not `main`
+- `install.sh`: modo `--system` exige root com erro claro; `systemctl` e `rm` com escopo/privileínio corretos / `--system` requires root with a clear error; systemctl and rm get the right scope
+- `install.sh`: escritas de serviço, autostart e regra udev são atômicas (tmp + mv/install) / atomic writes for service, autostart and udev rule
+- `install.sh`: verificação SHA256 é *fail-closed* quando o SUMS está disponível (sha256sum/openssl/shasum) / checksum is fail-closed when SHA256SUMS is available
+- `install.sh`: `curl` com `--max-time` e `wget` com `--tries` (sem pendurar em download lento) / bounded downloads
+- Lock de teste `--once` gravado **antes** do write e em `$XDG_RUNTIME_DIR` (0700) em vez de `/tmp` / test lock written before the report and moved to `$XDG_RUNTIME_DIR`
+- `.deb`: `changelog.gz` gerado do `release_notes.md` da própria versão (não mais o antigo 0.1.1) / `.deb` ships a fresh changelog generated from release notes
+- Testes: `make test` cobre os modos de report `11`/`auto`/`both` (contagem de bytes) / tests cover the `11`/`auto`/`both` report modes
+- `actions/checkout` fixado por SHA no CI / actions pinned by SHA
+
+---
+
 ## Rise Mode Linux Display 0.3.2
 
 Correções do instalador, testes e endurecimento pós-0.3.1. Ainda pré-1.0.

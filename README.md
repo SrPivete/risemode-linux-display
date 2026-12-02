@@ -28,6 +28,21 @@ Timing and packet details recovered from the original driver are documented in [
 - **Visual alerts**: `--threshold 80` and `--heartbeat` blink by alternating temp and 0 every 1s
 - **Display errors**: alternates `88` and `11` (max segment contrast; the panel latches at ~1 Hz) with a rate per error — E1 toggles every 1s (missing sensor), E2 every 2s (missing USB), E3 every 3s (invalid temperature); the exact code shows in `--probe`/journal
 
+## Hardware & compatibility
+
+Developed and **tested on real hardware** with the **Husky Glacier 240 mm ARGB (HWT600PT)** — the unit below, with the numeric CPU temperature display on the pump block:
+
+<p align="center">
+  <img src="docs/media/husky-glacier-240.jpg" alt="Husky Glacier 240 mm ARGB with the numeric temperature display showing 35 °C" width="420">
+  <br><sub>Photo: store listing (Kabum).</sub>
+</p>
+
+**The story:** the dev unit shipped with the **Husky** brand software, which didn't work well; the community pointed to the **Rise Mode** driver as the one that worked — and that is the software this project reverse engineered. In practice **Rise Mode and Husky share the same display hardware** (USB HID `0xAA88:0x8666`), so this daemon **works on any Rise Mode or Husky air cooler or water cooler that has the numeric CPU temperature display** — e.g. the Rise Mode Aura Ice family listed on the [official support page](https://risemode.com/suporte) (RM-WAI-01-ARGB through RM-WAIB-04-ARGB).
+
+> Only the Husky Glacier 240 mm (HWT600PT) is validated end-to-end. If another model works (or doesn't) for you, please open an issue so this list stays honest.
+
+References: [Husky Glacier 240 mm HWT600PT — Kabum](https://www.kabum.com.br/produto/593863/water-cooler-husky-glacier-iluminacao-argb-240mm-amd-e-intel-preto-hwt600pt) · [Rise Mode — support & downloads](https://risemode.com/suporte)
+
 ## Project layout
 
 ```
@@ -81,7 +96,7 @@ The menu allows installing, updating, uninstalling, diagnosing, testing the temp
 #### Debian/Ubuntu (.deb)
 
 ```bash
-curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.3.2/rise-mode-lcd_0.3.2-1_amd64.deb -o rise-mode-lcd.deb
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.3.3/rise-mode-lcd_0.3.3-1_amd64.deb -o rise-mode-lcd.deb
 sudo dpkg -i rise-mode-lcd.deb
 sudo apt-get install -f   # if a dependency is missing
 ```
@@ -89,7 +104,7 @@ sudo apt-get install -f   # if a dependency is missing
 #### Fedora/RHEL (.rpm)
 
 ```bash
-curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.3.2/rise-mode-lcd-0.3.2-1.x86_64.rpm -o rise-mode-lcd.rpm
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.3.3/rise-mode-lcd-0.3.3-1.x86_64.rpm -o rise-mode-lcd.rpm
 sudo dnf install -y rise-mode-lcd.rpm
 ```
 
@@ -202,5 +217,5 @@ MIT — see [LICENSE](LICENSE).
 - **Reverse engineering**: [REA (Reverse Engineering Analyzer)](https://github.com/morluto/rea), applied to the Windows driver "Rise Mode Temp CPU Driver R2.2"
 - **HID protocol**: recovered via static/dynamic analysis of `SendTemp.exe` + `MainForm.Timer_Tick`
 - **Development**: AI assisted via [OpenCode](https://opencode.ai) with Free models + human validation on real hardware
-- **Tested hardware**: Rise Mode Aura Ice / Husky 7-seg (VID `0xAA88`, PID `0x8666`)
+- **Tested hardware**: Husky Glacier 240 mm ARGB (HWT600PT) — display USB HID `0xAA88:0x8666`, shared by the Rise Mode / Husky numeric-display coolers
 

@@ -1,5 +1,5 @@
 Name:           rise-mode-lcd
-Version:        0.3.2
+Version:        0.3.3
 Release:        1%{?dist}
 Summary:        CPU temperature on Rise Mode Aura Ice 7-segment display
 License:        MIT
@@ -54,6 +54,13 @@ udevadm control --reload-rules 2>/dev/null || true
 /usr/lib/udev/rules.d/99-rise-mode-lcd.rules
 
 %changelog
+* Wed Dec 02 2026 SrPivete <pivete@users.noreply.github.com> - 0.3.3-1
+- gcc build with -Werror added to CI; probe rewritten and hardened
+- installer: source fallback pinned to the release tag, atomic config writes
+- installer: --system requires root; checksum verification is fail-closed
+- --once marks the test lock before writing; lock moved to XDG_RUNTIME_DIR
+- .deb ships a fresh changelog generated from release_notes.md
+
 * Wed Dec 02 2026 SrPivete <pivete@users.noreply.github.com> - 0.3.2-1
 - Installer fallback downloads all src/ modules again
 - Downloads use the version tag (0.x is a pre-release)
