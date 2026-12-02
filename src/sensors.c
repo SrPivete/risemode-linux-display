@@ -16,14 +16,14 @@ int read_cpu_temp(float *out)
     struct dirent *e; int found=-1;
     while((e=readdir(d))){
         if(strncmp(e->d_name,"hwmon",5))continue;
-        char dir[PATH_MAX],p[PATH_MAX],name[64];
+        char dir[PATH_MAX],p[PATH_MAX+256],name[64];
         snprintf(dir,sizeof dir,"/sys/class/hwmon/%s",e->d_name);
         snprintf(p,sizeof p,"%s/name",dir);
         if(read_file(p,name,sizeof name)<0||!is_cpu_hwmon(name))continue;
         DIR *hd=opendir(dir); if(!hd)continue;
         struct dirent *te; float sum=0; int cores=0; float tdie=-1,tctl=-1,tccd=-1;
         while((te=readdir(hd))){
-            int idx; long mv; char lp[PATH_MAX],lbl[64]={0};
+            int idx; long mv; char lp[PATH_MAX+32],lbl[64]={0};
             if(sscanf(te->d_name,"temp%d_input",&idx)!=1)continue;
             snprintf(p,sizeof p,"%s/%s",dir,te->d_name); mv=read_long(p,-1); if(mv<0)continue;
             float t=(float)mv/1000.0f;

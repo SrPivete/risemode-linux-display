@@ -19,12 +19,15 @@ static void parse_hid_desc(const uint8_t *d, size_t n, struct hid_desc *r)
         uint8_t p=d[i++]; int k; uint32_t v=0;
         if (p==0xFE){ if(i+2>n)break; int ds=d[i]; i+=2; if(i+(size_t)ds>n)break; i+=ds; continue; }
         k=p&3; if(k==3)k=4; int tp=(p>>2)&3, tg=p>>4;
-        if(i+(size_t)k>n)break; for(int j=0;j<k;j++) v|=(uint32_t)d[i+j]<<(8*j); i+=k;
+        if(i+(size_t)k>n)break;
+        for(int j=0;j<k;j++) v|=(uint32_t)d[i+j]<<(8*j);
+        i+=k;
         if(tp==1){ if(tg==7)sz=v; else if(tg==9)cnt=v; else if(tg==8){id=(int)v;has_id=1;} }
         else if(tp==0&&tg==9){ uint64_t b=(uint64_t)sz*cnt; if(b>65536)b=65536; /* malformed descriptor cannot overflow */ int j=0; while(j<noc&&out[j].id!=id)j++; if(j==noc&&noc<32){out[noc].id=id;out[noc].bits=0;noc++;} if(j<noc)out[j].bits+=(int)b; }
     }
     for(int j=0;j<noc;j++) if(out[j].bits>best){best=out[j].bits;r->out_id=out[j].id;}
-    if(best) r->out_len=(int)((best+7)/8)+1; if(!has_id) r->out_id=0;
+    if(best) r->out_len=(int)((best+7)/8)+1;
+    if(!has_id) r->out_id=0;
 }
 
 /* ---------- HID device discovery ---------- */
@@ -45,7 +48,7 @@ int get_hid_info(const char *sys, char *dev, size_t dn, struct hid_desc *hd)
 int find_hidraw(const char *forced, char *dev, size_t dn, struct hid_desc *hd)
 {
     memset(hd,0,sizeof*hd); dev[0]=0;
-    if(forced){ char sys[PATH_MAX],p[PATH_MAX]; const char *b=strrchr(forced,'/'); const char *name=b?b+1:forced;
+    if(forced){ char sys[PATH_MAX],p[PATH_MAX+32]; const char *b=strrchr(forced,'/'); const char *name=b?b+1:forced;
         snprintf(dev,dn,"/dev/%s",name); snprintf(sys,sizeof sys,"/sys/class/hidraw/%s",name);
         snprintf(p,sizeof p,"%s/device/report_descriptor",sys);
         int fd=open(p,O_RDONLY|O_CLOEXEC); if(fd>=0){uint8_t buf[4096]; ssize_t n=read(fd,buf,sizeof buf);close(fd);if(n>0)parse_hid_desc(buf,n,hd);}
@@ -60,7 +63,9 @@ int find_hidraw(const char *forced, char *dev, size_t dn, struct hid_desc *hd)
         if(!first[0])snprintf(first,sizeof first,"%s",dp);
         if(t.out_len>best){best=t.out_len;snprintf(dev,dn,"%s",dp);*hd=t;}
     } closedir(d);
-    if(best)return 1; if(first[0]){snprintf(dev,dn,"%s",first);return 1;} return 0;
+    if(best)return 1;
+    if(first[0]){snprintf(dev,dn,"%s",first);return 1;}
+    return 0;
 }
 
 int open_hidraw(const char *dev)
@@ -85,7 +90,8 @@ static int write_report(int fd, int len, const uint8_t *buf)
 
 int send_temp(int fd, int sz, int id, int temp, int mode)
 {
-    if(temp<0)temp=0; if(temp>99)temp=99;
+    if(temp<0)temp=0;
+    if(temp>99)temp=99;
     uint8_t buf[REPORT_SIZE]={0};
     int has_id = (id != 0);
     int payload_idx = has_id ? 1 : 0;
