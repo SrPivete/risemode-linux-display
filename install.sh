@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install.sh — Rise Mode Linux Display 0.3.2
+# install.sh — Rise Mode Linux Display 0.3.3
 #
 # Auto:      curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | bash
 # Menu:      git clone https://github.com/SrPivete/risemode-linux-display && cd risemode-linux-display && ./install.sh
@@ -7,7 +7,7 @@
 
 set -uo pipefail
 
-VERSION="0.3.2"
+VERSION="0.3.3"
 REPO="SrPivete/risemode-linux-display"
 BIN="rise-mode-lcd-x86_64"
 
@@ -31,7 +31,9 @@ set_paths() {
     SERVICE_PATH="$SERVICE_DIR/$SERVICE_NAME"
     AUTOSTART_PATH="$AUTOSTART_DIR/rise-mode-lcd.desktop"
     UDEV_RULE="/etc/udev/rules.d/99-rise-mode-lcd.rules"
-    RAW_URL="https://raw.githubusercontent.com/$REPO/main"
+    # Fontes fixadas na tag da versao: o fallback de compilacao instala o MESMO
+    # codigo da VERSION, nao o estado atual da branch main.
+    RAW_URL="https://raw.githubusercontent.com/$REPO/$VERSION"
     # 0.x releases are pre-release, so /releases/latest/download returns 404.
     RELEASE_URL="https://github.com/$REPO/releases/download/$VERSION"
 }
@@ -80,11 +82,37 @@ as_root() {
     fi
 }
 
+# systemctl com o escopo certo; system mode exige root (via as_root).
+run_sd() {
+    if [[ "$INSTALL_MODE" == "system" ]]; then
+        as_root systemctl "$@"
+    else
+        systemctl --user "$@"
+    fi
+}
+
+# Consultas somente leitura do systemctl funcionam sem root.
+run_sd_ro() {
+    if [[ "$INSTALL_MODE" == "system" ]]; then
+        systemctl "$@"
+    else
+        systemctl --user "$@"
+    fi
+}
+
+# O modo system grava em /usr/bin, /etc e usa systemctl do sistema.
+require_root() {
+    if [[ "$INSTALL_MODE" == "system" && $EUID -ne 0 ]] && ! command -v sudo >/dev/null 2>&1; then
+        err "Modo --system precisa de root e o sudo não está instalado."
+        return 1
+    fi
+}
+
 fetch() {
     if command -v curl >/dev/null 2>&1; then
-        curl -fsSL --connect-timeout 15 "$1" -o "$2"
+        curl -fsSL --connect-timeout 15 --max-time 120 "$1" -o "$2"
     elif command -v wget >/dev/null 2>&1; then
-        wget -q --timeout=20 "$1" -O "$2"
+        wget -q --timeout=20 --tries=3 "$1" -O "$2"
     else
         err "curl ou wget é necessário."
         return 1
@@ -113,12 +141,20 @@ fetch_sources() {
     grep -q 'int main' "$dir/main.c" 2>/dev/null
 }
 
+# Imprime o sha256 do arquivo; vazio se nenhuma ferramenta estiver disponível.
+hash_file() {
+    local f="$1"
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$f" | cut -d' ' -f1
+    elif command -v openssl >/dev/null 2>&1; then
+        openssl dgst -sha256 "$f" | awk '{print $NF}'
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$f" | cut -d' ' -f1
+    fi
+}
+
 sha256_verify() {
     local file="$1"
-    if ! command -v sha256sum >/dev/null 2>&1; then
-        warn "sha256sum não disponível; pulando verificação de integridade"
-        return 0
-    fi
     # Checksum vem do asset SHA256SUMS da própria release (não é fixo no script)
     local sums="$file.sums" expected actual
     if ! fetch "$RELEASE_URL/SHA256SUMS" "$sums" 2>/dev/null; then
@@ -132,7 +168,13 @@ sha256_verify() {
         warn "Binário não listado em SHA256SUMS; verificando apenas assinatura ELF"
         return 0
     fi
-    actual=$(sha256sum "$file" | cut -d' ' -f1)
+    # Fail-closed: o SUMS existe, então a verificação é obrigatória.
+    actual=$(hash_file "$file")
+    if [[ -z "$actual" ]]; then
+        rm -f "$file"
+        err "SHA256SUMS baixado, mas nenhuma ferramenta de hash (sha256sum/openssl/shasum) disponível."
+        return 1
+    fi
     if [[ "$actual" != "$expected" ]]; then
         err "Checksum SHA256 não confere: esperado $expected, obtido $actual"
         return 1
@@ -271,8 +313,12 @@ install_udev() {
         return 0
     fi
     log "Instalando regra udev..."
-    printf '%s\n' 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="aa88", ATTRS{idProduct}=="8666", TAG+="uaccess"' \
-        | as_root tee "$UDEV_RULE" >/dev/null || return 1
+    # Escrita atômica: /tmp + install(1), sem deixá-la pela metade.
+    local tmp
+    tmp=$(mktemp) || return 1
+    printf '%s\n' 'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="aa88", ATTRS{idProduct}=="8666", TAG+="uaccess"' > "$tmp"
+    as_root install -m 644 "$tmp" "$UDEV_RULE" || { rm -f "$tmp"; return 1; }
+    rm -f "$tmp"
     if command -v udevadm >/dev/null 2>&1; then
         as_root udevadm control --reload 2>/dev/null || true
         as_root udevadm trigger --subsystem-match=hidraw 2>/dev/null || true
@@ -283,12 +329,17 @@ install_udev() {
 write_service() {
     mkdir -p "$SERVICE_DIR"
     local wanted="default.target"
-    local systemctl_cmd="systemctl --user"
     if [[ "$INSTALL_MODE" == "system" ]]; then
         wanted="multi-user.target"
-        systemctl_cmd="systemctl"
     fi
-    cat > "$SERVICE_PATH" <<EOF
+    # Escrita atômica: tmp + mv; sem permissão no diretório, /tmp + install(1).
+    local tmp in_target=0
+    if tmp=$(mktemp "$SERVICE_PATH.XXXXXX" 2>/dev/null); then
+        in_target=1
+    else
+        tmp=$(mktemp) || return 1
+    fi
+    cat > "$tmp" <<EOF
 [Unit]
 Description=Rise Mode Aura Ice LCD CPU Temperature
 Documentation=https://github.com/$REPO
@@ -302,11 +353,19 @@ RestartSec=2
 [Install]
 WantedBy=$wanted
 EOF
+    if ((in_target)); then
+        mv -f "$tmp" "$SERVICE_PATH" || { rm -f "$tmp"; return 1; }
+    else
+        as_root install -m 644 "$tmp" "$SERVICE_PATH" || { rm -f "$tmp"; return 1; }
+        rm -f "$tmp"
+    fi
 }
 
 install_autostart() {
     mkdir -p "$AUTOSTART_DIR"
-    cat > "$AUTOSTART_PATH" <<EOF
+    local tmp
+    tmp=$(mktemp "$AUTOSTART_PATH.XXXXXX") || return 1
+    cat > "$tmp" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Rise Mode LCD
@@ -315,6 +374,7 @@ Exec=$BIN_PATH
 Terminal=false
 X-GNOME-Autostart-enabled=true
 EOF
+    mv -f "$tmp" "$AUTOSTART_PATH" || { rm -f "$tmp"; return 1; }
     log "Autostart .desktop criado."
 }
 
@@ -334,18 +394,14 @@ install_service() {
         install_autostart
         return 0
     fi
-    write_service
+    write_service || return 1
     rm -f "$AUTOSTART_PATH"
-    local systemctl_cmd="systemctl --user"
-    if [[ "$INSTALL_MODE" == "system" ]]; then
-        systemctl_cmd="systemctl"
-    fi
-    $systemctl_cmd daemon-reload || return 1
-    $systemctl_cmd enable "$SERVICE_NAME" || warn "Não foi possível habilitar no boot."
-    if $systemctl_cmd restart "$SERVICE_NAME"; then
+    run_sd daemon-reload || return 1
+    run_sd enable "$SERVICE_NAME" || warn "Não foi possível habilitar no boot."
+    if run_sd restart "$SERVICE_NAME"; then
         log "Serviço systemd ativo."
     else
-        warn "Não foi possível iniciar agora; rode: $systemctl_cmd restart $SERVICE_NAME"
+        warn "Não foi possível iniciar agora; rode: ./install.sh enable${MODE_FLAG}"
     fi
 }
 
@@ -357,12 +413,8 @@ disable_service() {
         have_systemd && has_systemd=1
     fi
     if ((has_systemd)); then
-        local systemctl_cmd="systemctl --user"
-        if [[ "$INSTALL_MODE" == "system" ]]; then
-            systemctl_cmd="systemctl"
-        fi
-        $systemctl_cmd disable --now "$SERVICE_NAME" 2>/dev/null || true
-        $systemctl_cmd daemon-reload 2>/dev/null || true
+        run_sd disable --now "$SERVICE_NAME" 2>/dev/null || true
+        run_sd daemon-reload 2>/dev/null || true
     fi
     if [[ "$INSTALL_MODE" == "user" ]]; then
         rm -f "$AUTOSTART_PATH"
@@ -370,6 +422,7 @@ disable_service() {
 }
 
 do_install() {
+    require_root || return 1
     log "=== Rise Mode Linux Display v$VERSION ==="
     install_binary || { err "Instalação do binário falhou."; return 1; }
     install_udev || warn "Regra udev não instalada; o display pode exigir sudo."
@@ -388,6 +441,7 @@ do_install() {
 }
 
 do_update() {
+    require_root || return 1
     install_binary || { err "Atualização falhou."; return 1; }
     local has_systemd=0
     if [[ "$INSTALL_MODE" == "system" ]]; then
@@ -396,25 +450,27 @@ do_update() {
         have_systemd && has_systemd=1
     fi
     if ((has_systemd)); then
-        local systemctl_cmd="systemctl --user"
-        if [[ "$INSTALL_MODE" == "system" ]]; then
-            systemctl_cmd="systemctl"
-        fi
-        if $systemctl_cmd is-active --quiet "$SERVICE_NAME"; then
-            $systemctl_cmd restart "$SERVICE_NAME" && log "Serviço reiniciado."
+        if run_sd is-active --quiet "$SERVICE_NAME"; then
+            run_sd restart "$SERVICE_NAME" && log "Serviço reiniciado."
         fi
     fi
     log "Atualização concluída."
 }
 
 do_uninstall() {
+    require_root || return 1
     log "Removendo Rise Mode Linux Display..."
     disable_service
-    rm -f "$SERVICE_PATH" \
-          "$BIN_PATH" \
-          "$BIN_DIR/rise-mode-lcd-x86_64-debug" \
-          "$BIN_DIR/rise-mode-lcd"
-    if [[ "$INSTALL_MODE" == "user" ]]; then
+    if [[ "$INSTALL_MODE" == "system" ]]; then
+        as_root rm -f "$SERVICE_PATH" \
+                      "$BIN_PATH" \
+                      "$BIN_DIR/rise-mode-lcd-x86_64-debug" \
+                      "$BIN_DIR/rise-mode-lcd"
+    else
+        rm -f "$SERVICE_PATH" \
+              "$BIN_PATH" \
+              "$BIN_DIR/rise-mode-lcd-x86_64-debug" \
+              "$BIN_DIR/rise-mode-lcd"
         rm -f "$AUTOSTART_PATH"
     fi
     if [[ -f "$UDEV_RULE" ]]; then
@@ -466,11 +522,7 @@ do_doctor() {
         have_systemd && has_systemd=1
     fi
     if ((has_systemd)); then
-        local systemctl_cmd="systemctl --user"
-        if [[ "$INSTALL_MODE" == "system" ]]; then
-            systemctl_cmd="systemctl"
-        fi
-        $systemctl_cmd is-active --quiet "$SERVICE_NAME" \
+        run_sd_ro is-active --quiet "$SERVICE_NAME" \
             && echo "    OK  serviço ativo" || echo "    --  serviço parado"
     else
         [[ -f "$AUTOSTART_PATH" ]] && echo "    OK  autostart .desktop" || echo "    --  sem systemd/autostart"
@@ -491,6 +543,8 @@ do_status() {
     if [[ "$INSTALL_MODE" == "user" ]] && [[ -f "/usr/bin/$BIN" ]] && [[ -f "/etc/systemd/system/$SERVICE_NAME" ]]; then
         detected_mode="system"
     fi
+    # run_sd precisa do modo detectado (status nunca pede root para ler).
+    INSTALL_MODE="$detected_mode"
     echo "=== Rise Mode Linux Display v$VERSION ==="
     echo "Modo: $detected_mode"
     local bin_path="$BIN_PATH"
@@ -506,11 +560,7 @@ do_status() {
         have_systemd && has_systemd=1
     fi
     if ((has_systemd)); then
-        local systemctl_cmd="systemctl --user"
-        if [[ "$detected_mode" == "system" ]]; then
-            systemctl_cmd="systemctl"
-        fi
-        echo "Serviço : $($systemctl_cmd is-active "$SERVICE_NAME" 2>/dev/null || echo inactive) / $($systemctl_cmd is-enabled "$SERVICE_NAME" 2>/dev/null || echo disabled)"
+        echo "Serviço : $(run_sd_ro is-active "$SERVICE_NAME" 2>/dev/null || echo inactive) / $(run_sd_ro is-enabled "$SERVICE_NAME" 2>/dev/null || echo disabled)"
     else
         [[ -f "$AUTOSTART_PATH" ]] && echo "Autostart: ativo" || echo "Autostart: inativo"
     fi
@@ -542,12 +592,14 @@ do_test() {
 }
 
 do_enable() {
+    require_root || return 1
     [[ -x "$BIN_PATH" ]] || { err "Instale primeiro: ./install.sh install${MODE_FLAG}"; return 1; }
     install_service || return 1
     log "Auto-start habilitado."
 }
 
 do_disable() {
+    require_root || return 1
     disable_service
     log "Auto-start desabilitado."
 }
