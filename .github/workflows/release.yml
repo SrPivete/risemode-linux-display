@@ -28,9 +28,9 @@ jobs:
       - name: Compilar binários estáticos
         run: |
           zig cc -target x86_64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -static -s \
-            -o rise-mode-lcd-x86_64 src/main.c
+            -o rise-mode-lcd-x86_64 src/*.c
           zig cc -target x86_64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -g \
-            -o rise-mode-lcd-x86_64-debug src/main.c
+            -o rise-mode-lcd-x86_64-debug src/*.c
           file rise-mode-lcd-x86_64
 
       - name: Extrair versão da tag

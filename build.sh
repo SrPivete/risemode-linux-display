@@ -10,10 +10,10 @@ mkdir -p dist
 build() {
     out=$1
     shift
-    if $CC $CFLAGS "$@" -static -o "$out" src/main.c 2>/dev/null; then
+    if $CC $CFLAGS "$@" -static -o "$out" src/*.c 2>/dev/null; then
         echo "built $out (static)"
     else
-        $CC $CFLAGS "$@" -o "$out" src/main.c
+        $CC $CFLAGS "$@" -o "$out" src/*.c
         echo "built $out (dynamic)"
     fi
 }
