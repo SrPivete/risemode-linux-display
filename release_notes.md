@@ -1,3 +1,17 @@
+## Rise Mode Linux Display 0.3.1
+
+Documentação do driver oficial e um diagnóstico de versão. Sem mudança de comportamento.
+Official driver documentation and a version diagnostic. No behavior change.
+
+### Novidades / What's new (0.3.1)
+
+- `--version` / `-V` imprime a versão do binário (diagnóstico para issues e suporte) / `--version` / `-V` prints the binary version (diagnostics for issues and support)
+- `docs/OFFICIAL-BEHAVIOR.md`: engenharia reversa do driver Windows oficial — timer de 1000 ms, pipe `tifPipe`, `SendTemp.exe`, relatório HID de 11 bytes e pacote R2.2 / reverse engineering of the official Windows driver — 1000 ms timer, `tifPipe`, `SendTemp.exe`, 11-byte HID report and R2.2 package
+- README (EN/PT) e `docs/ARCHITECTURE.md` agora apontam para o comportamento oficial / README (EN/PT) and `docs/ARCHITECTURE.md` now link to the official behavior notes
+- `INTERVAL_MS` documentado como 1000 ms, igual ao driver oficial / `INTERVAL_MS` documented as 1000 ms, matching the official driver
+
+---
+
 ## Rise Mode Linux Display 0.3.0
 
 Refactor estrutural e documentação — nenhuma mudança de comportamento.

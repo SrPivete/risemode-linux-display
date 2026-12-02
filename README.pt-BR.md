@@ -77,7 +77,7 @@ O menu permite instalar, atualizar, desinstalar, diagnosticar, testar a temperat
 #### Debian/Ubuntu (.deb)
 
 ```bash
-curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.3.0/rise-mode-lcd_0.3.0-1_amd64.deb -o rise-mode-lcd.deb
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.3.1/rise-mode-lcd_0.3.1-1_amd64.deb -o rise-mode-lcd.deb
 sudo dpkg -i rise-mode-lcd.deb
 sudo apt-get install -f   # se faltar dependência
 ```
@@ -85,7 +85,7 @@ sudo apt-get install -f   # se faltar dependência
 #### Fedora/RHEL (.rpm)
 
 ```bash
-curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.3.0/rise-mode-lcd-0.3.0-1.x86_64.rpm -o rise-mode-lcd.rpm
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.3.1/rise-mode-lcd-0.3.1-1.x86_64.rpm -o rise-mode-lcd.rpm
 sudo dnf install -y rise-mode-lcd.rpm
 ```
 
@@ -129,6 +129,7 @@ systemctl --user start rise-mode-lcd
 | `--interval MS` | Intervalo de atualização (padrão 1000 ms) |
 | `--device NAME` | Força um hidraw (ex.: `hidraw1`, sem `/dev/`) |
 | `--report MODE` | `auto` (padrão), `11` (descritor), `24` ou `both` — diagnóstico do protocolo |
+| `-V, --version` | Mostra a versão |
 | `-h, --help` | Ajuda |
 
 > O display mostra **0-99 °C**; valores fora da faixa são limitados. O "C" do painel é fixo e não é controlado pelo software.

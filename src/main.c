@@ -33,6 +33,7 @@
 #include "util.h"
 
 #define INTERVAL_MS 1000 /* official driver uses a 1000 ms timer (docs/OFFICIAL-BEHAVIOR.md) */
+#define APP_VERSION "0.3.1"
 #define TEST_LOCK_TTL 5
 
 static volatile sig_atomic_t g_shutdown = 0;
@@ -84,7 +85,7 @@ static void do_probe(int report_mode)
 }
 
 static void usage(const char *a)
-{ fprintf(stderr,"Usage: %s [opts]\n  --once          one shot\n  --probe         list sensors/hidraw\n  --temp N        fixed temp (0-99)\n  --threshold N   blink if >= N°C\n  --heartbeat     blink as watchdog\n  --interval MS   update ms (default %d)\n  --device PATH   force hidraw\n  --report MODE   auto|11|24|both (default auto)\n  -h,--help       this\n",a,INTERVAL_MS); }
+{ fprintf(stderr,"Usage: %s [opts]\n  --once          one shot\n  --probe         list sensors/hidraw\n  --temp N        fixed temp (0-99)\n  --threshold N   blink if >= N°C\n  --heartbeat     blink as watchdog\n  --interval MS   update ms (default %d)\n  --device PATH   force hidraw\n  --report MODE   auto|11|24|both (default auto)\n  -V,--version    print version\n  -h,--help       this\n",a,INTERVAL_MS); }
 
 int main(int argc,char **argv)
 {
@@ -101,6 +102,7 @@ int main(int argc,char **argv)
         else if(!strcmp(argv[i],"--interval")&&i+1<argc){long n; if(parse_num(argv[++i],&n)){fprintf(stderr,"--interval: invalid number (ms)\n");return 2;} if(n<100)n=100; if(n>3600000)n=3600000; interval=(int)n;}
         else if(!strcmp(argv[i],"--device")&&i+1<argc){forced_dev=argv[++i];}
         else if(!strcmp(argv[i],"--report")&&i+1<argc){int m=parse_report(argv[++i]); if(m<0){fprintf(stderr,"--report: use auto, 11, 24 or both\n");return 2;} report_mode=m;}
+        else if(!strcmp(argv[i],"-V")||!strcmp(argv[i],"--version")){printf("rise-mode-lcd %s\n",APP_VERSION);return 0;}
         else if(!strcmp(argv[i],"-h")||!strcmp(argv[i],"--help")){usage(argv[0]);return 0;}
         else{usage(argv[0]);return 2;}
     }
