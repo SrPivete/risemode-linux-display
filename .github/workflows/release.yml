@@ -85,9 +85,13 @@ jobs:
       - name: Gerar SHA256SUMS
         run: |
           sha256sum rise-mode-lcd-x86_64 rise-mode-lcd-x86_64-debug install.sh > SHA256SUMS
-          for f in rise-mode-lcd_${VERSION}-1_amd64.deb x86_64/rise-mode-lcd-*.rpm; do
-            [ -f "$f" ] && sha256sum "$f" >> SHA256SUMS
-          done
+          DEB="rise-mode-lcd_${VERSION}-1_amd64.deb"
+          if [ -f "$DEB" ]; then
+            sha256sum "$DEB" >> SHA256SUMS
+          fi
+          if ls x86_64/rise-mode-lcd-*.rpm >/dev/null 2>&1; then
+            (cd x86_64 && sha256sum rise-mode-lcd-*.rpm) >> SHA256SUMS
+          fi
           cat SHA256SUMS
 
       - name: Extrair notas da versão
