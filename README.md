@@ -183,10 +183,11 @@ Checks: installed binary, USB device `AA88:8666`, `/dev/hidraw*` interface and p
 
 ```bash
 make            # requires a C compiler
+make test       # unit tests for the pure helpers
 ./build.sh      # same sources, tries static linking (musl/glibc)
 ```
 
-Both compile `src/*.c` with `-Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2`. Manual build:
+Both compile `src/*.c` with `-Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2`; `make test` covers the display policy, parsers and report layout. Manual build:
 
 ```bash
 cc -std=c11 -O2 -static -o rise-mode-lcd src/*.c

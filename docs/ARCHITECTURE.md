@@ -32,7 +32,7 @@ main.c ──► hid.c ──► /dev/hidrawN (USB HID, VID 0xAA88 PID 0x8666)
 
 ## Build
 
-`make` or `./build.sh` compile `src/*.c` with `-Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2`. CI compiles every push to `main` with Zig (`x86_64-linux-musl`) and every tag publishes a release with static binary, `.deb`, `.rpm` and `SHA256SUMS`.
+`make` or `./build.sh` compile `src/*.c` with `-Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2`. `make test` runs the pure-helper tests (display policy, parsers, report layout). CI compiles every push to `main` with Zig (`x86_64-linux-musl`), runs `make test`, and every tag publishes a release with static binary, `.deb`, `.rpm` and `SHA256SUMS`.
 
 ## Delivery constraints
 

@@ -183,10 +183,11 @@ Verifica: binário instalado, dispositivo USB `AA88:8666`, interface `/dev/hidra
 
 ```bash
 make            # requer um compilador C
+make test       # testes unitários dos helpers puros
 ./build.sh      # mesmos fontes, tenta link estático (musl/glibc)
 ```
 
-Ambos compilam `src/*.c` com `-Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2`. Compilação manual:
+Ambos compilam `src/*.c` com `-Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2`; `make test` cobre a política do display, os parsers e o layout do report. Compilação manual:
 
 ```bash
 cc -std=c11 -O2 -static -o rise-mode-lcd src/*.c
