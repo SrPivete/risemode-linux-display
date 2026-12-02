@@ -30,10 +30,10 @@ RestartSec=2
 WantedBy=multi-user.target
 SERVICE_EOF
 
-# 4. Recarrega systemd e udev
-systemctl daemon-reload
-udevadm control --reload-rules
-udevadm trigger --subsystem-match=hidraw
+# 4. Recarrega systemd e udev (tolera ausência de systemd/udev, ex.: chroot/container)
+systemctl daemon-reload 2>/dev/null || true
+udevadm control --reload-rules 2>/dev/null || true
+udevadm trigger --subsystem-match=hidraw 2>/dev/null || true
 
 # 5. Habilita e inicia o serviço
 systemctl enable rise-mode-lcd.service 2>/dev/null || true
