@@ -55,7 +55,11 @@ static void mark_test(void)
     char p[PATH_MAX]; test_lock_path(p,sizeof p);
     /* O_TRUNC: refresh the mtime even when a previous --once left the file */
     int fd=open(p,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC|O_NOFOLLOW,0600);
-    if(fd>=0){ write(fd,"1",1); close(fd); }
+    if(fd>=0){
+        ssize_t n=write(fd,"1",1);
+        (void)n; /* best effort: refreshing the mtime is what matters */
+        close(fd);
+    }
 }
 
 static int test_active(void)
