@@ -1,5 +1,5 @@
 Package: rise-mode-lcd
-Version: 0.3.4-1
+Version: 1.0.0-1
 Section: utils
 Priority: optional
 Architecture: amd64

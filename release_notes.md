@@ -1,3 +1,18 @@
+## Rise Mode Linux Display 1.0.0
+
+**Primeira release estável.** Estado validado em hardware real e bare metal (Fedora 44 e Debian).
+**First stable release.** State validated on real hardware and bare metal (Fedora 44 and Debian).
+
+### Novidades / What's new (1.0.0)
+
+- Marca como estável o estado da 0.3.4: **temperatura correta** (média dos `Core N` em Intel; `Tdie`/`Tccd`/`Tctl` em AMD), parser HID travado com o **descritor real de 27 bytes** do dispositivo (`out_len=11`, `out_id=0`), instalador endurecido (escritas atómicas, root gating, checksum fail-closed) / marks the 0.3.4 state as stable: correct temperature (average of `Core N` on Intel; `Tdie`/`Tccd`/`Tctl` on AMD), HID parser locked with the device's real 27-byte descriptor, hardened installer
+- **Matriz de suporte** no README: Intel validado em bare metal (Xeon E5-2697A v4, stress de 90 s vs `sensors`/`btop` — daemon = média dos cores em todas as amostras); AMD suportado aguardando relatos; fallback para thermal zones; binário **x86_64** (ARM/aarch64 ainda não distribuído) / support matrix in the README: Intel validated on bare metal; AMD supported awaiting reports; thermal-zone fallback; **x86_64** binary (no ARM/aarch64 builds yet)
+- CI: gcc `-Werror` + zig musl estático + `make test` + gate de versão nos 5 arquivos + smoke; releases com 6 assets e checksums verificados / CI with gcc `-Werror` + static musl zig + tests + 5-file version gate + smoke; releases with 6 verified assets
+- Compatibilidade de coolers: **Husky Glacier 240 mm (HWT600PT) validado**; família Rise Mode Aura Ice esperada (mesmo hardware de display `0xAA88:0x8666`) — reporte seu modelo nas issues / cooler compatibility: Husky Glacier 240 validated; Rise Mode Aura Ice family expected — report your model
+- Roadmap 1.0.x: assinatura de release (minisign), relatos AMD/ARM, mídias reais / 1.0.x roadmap: release signing, AMD/ARM reports, real media
+
+---
+
 ## Rise Mode Linux Display 0.3.4
 
 **Correção de temperatura reportada em teste real (bare metal Fedora/Debian).**

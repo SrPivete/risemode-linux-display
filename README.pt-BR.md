@@ -1,6 +1,6 @@
 # risemode-linux-display
 
-[![Release](https://img.shields.io/github/v/release/SrPivete/risemode-linux-display?include_prereleases&label=pre-release)](https://github.com/SrPivete/risemode-linux-display/releases)
+[![Release](https://img.shields.io/github/v/release/SrPivete/risemode-linux-display?label=release)](https://github.com/SrPivete/risemode-linux-display/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/SrPivete/risemode-linux-display/build.yml?branch=main)](https://github.com/SrPivete/risemode-linux-display/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-green.svg)](LICENSE)
 ![Plataforma](https://img.shields.io/badge/plataforma-Linux-blue)
@@ -11,7 +11,7 @@ Daemon Linux que mostra a **temperatura da CPU** no display 7-segmentos do water
 
 **Documentação:** [Wiki](https://github.com/SrPivete/risemode-linux-display/wiki) | [Comportamento oficial](docs/OFFICIAL-BEHAVIOR.md) | [Arquitetura](docs/ARCHITECTURE.md)
 
-> **Pré-1.0:** as releases até 0.3.x estão marcadas como pre-release. A primeira versão estável será a **1.0.0**; a CLI e o comportamento ainda podem mudar.
+> **Estável:** a **1.0.0 é a primeira release estável**, validada em hardware real (Husky Glacier 240 / Xeon E5-2697A v4 em bare metal). As releases 0.x anteriores continuam disponíveis na [página de releases](https://github.com/SrPivete/risemode-linux-display/releases) como pre-releases.
 
 ## Sobre
 
@@ -27,6 +27,16 @@ Detalhes de timing e do pacote recuperados do driver original estão em [`docs/O
 - **Dois modos de instalação**: user (`~/.local/bin` + systemd user) e system (`/usr/bin` + systemd system)
 - **Alertas visuais**: `--threshold 80` e `--heartbeat` piscam alternando temp e 0 a cada 1s
 - **Erros no display**: alterna `88` e `11` (contraste máximo; o painel faz latch a ~1 Hz) com ritmo por erro — E1 troca a cada 1s (sensor ausente), E2 a cada 2s (USB ausente), E3 a cada 3s (temperatura inválida); o código exato sai no `--probe`/journal
+
+## CPUs e sistemas suportados
+
+| Família de CPU | Fonte do sensor | Status |
+|---|---|---|
+| **Intel** (`coretemp`) | Média dos canais `Core N` (fallback: `Package id 0`) | **Validado em bare metal** — Xeon E5-2697A v4, stress de 90 s em todas as threads comparado com `sensors`/`btop`: daemon = média dos cores em todas as amostras |
+| **AMD** (`k10temp`, `zenpower`) | `Tdie` → `Tccd` (chiplet mais quente) → `Tctl` | **Suportado no código, aguardando relatos da comunidade** |
+| Outros / VMs | Zonas de `/sys/class/thermal` (`x86_pkg_temp`) | Caminho de fallback (VMs geralmente não têm sensor real de CPU — use `--temp`) |
+
+**Sistema**: Linux x86_64 (binário estático musl; `.deb`, `.rpm` ou avulso). **Builds ARM/aarch64 ainda não são distribuídas** — abra uma issue se precisar.
 
 ## Hardware e compatibilidade
 

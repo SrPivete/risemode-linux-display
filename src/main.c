@@ -33,7 +33,7 @@
 #include "util.h"
 
 #define INTERVAL_MS 1000 /* official driver uses a 1000 ms timer (docs/OFFICIAL-BEHAVIOR.md) */
-#define APP_VERSION "0.3.4"
+#define APP_VERSION "1.0.0"
 #define TEST_LOCK_TTL 5
 
 static volatile sig_atomic_t g_shutdown = 0;

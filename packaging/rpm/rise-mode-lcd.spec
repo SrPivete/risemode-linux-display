@@ -1,5 +1,5 @@
 Name:           rise-mode-lcd
-Version:        0.3.4
+Version:        1.0.0
 Release:        1%{?dist}
 Summary:        CPU temperature on Rise Mode Aura Ice 7-segment display
 License:        MIT
@@ -54,6 +54,11 @@ udevadm control --reload-rules 2>/dev/null || true
 /usr/lib/udev/rules.d/99-rise-mode-lcd.rules
 
 %changelog
+* Wed Dec 02 2026 SrPivete <pivete@users.noreply.github.com> - 1.0.0-1
+- First stable release: sensor fix from 0.3.4 validated on bare metal
+- Support matrix in the README (Intel validated; AMD awaiting reports)
+- Locked HID parser with the real device descriptor; hardened installer
+
 * Wed Dec 02 2026 SrPivete <pivete@users.noreply.github.com> - 0.3.4-1
 - Fix hwmon file filter: temp*_crit/_max/_crit_alarm no longer counted as
   temperatures (display showed ~20 C above the real value on Intel)
