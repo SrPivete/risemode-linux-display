@@ -6,7 +6,7 @@ set -eu
 ROOT=$(cd "$(dirname "$0")" && pwd)
 PKG_DIR="$ROOT/packaging"
 OUT_DIR="$ROOT/dist/pkg"
-VERSION="0.3.2-1"
+VERSION="0.3.3-1"
 BIN="$ROOT/dist/rise-mode-lcd-x86_64"
 
 mkdir -p "$OUT_DIR"
@@ -30,9 +30,21 @@ echo ""
 # ------------------------------------------------------------------
 if command -v dpkg-deb >/dev/null 2>&1; then
     echo "[1/2] Construindo .deb..."
-    mkdir -p "$PKG_DIR/deb/usr/bin"
+    mkdir -p "$PKG_DIR/deb/usr/bin" "$PKG_DIR/deb/usr/share/doc/rise-mode-lcd"
     cp "$BIN" "$PKG_DIR/deb/usr/bin/rise-mode-lcd-x86_64"
+    # changelog sempre fresco: extrai a seção da versão do release_notes.md
+    if [ -f "$ROOT/release_notes.md" ] && command -v gzip >/dev/null 2>&1; then
+        awk -v ver="${VERSION%-1}" '
+            function is_heading(line, v) {
+                return line == "## Rise Mode Linux Display " v || line == "## Rise Mode Linux Display v" v
+            }
+            is_heading($0, ver) { found = 1 }
+            found && /^## Rise Mode Linux Display / && !is_heading($0, ver) { exit }
+            found { print }
+        ' "$ROOT/release_notes.md" | gzip -9 > "$PKG_DIR/deb/usr/share/doc/rise-mode-lcd/changelog.gz"
+    fi
     dpkg-deb --build "$PKG_DIR/deb" "$OUT_DIR/rise-mode-lcd_${VERSION}_amd64.deb"
+    rm -f "$PKG_DIR/deb/usr/bin/rise-mode-lcd-x86_64"
     echo "    OK: $OUT_DIR/rise-mode-lcd_${VERSION}_amd64.deb"
 else
     echo "[1/2] Pulando .deb (dpkg-deb não disponível neste ambiente)"

@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Verificar versão da tag
         run: |
@@ -56,12 +56,35 @@ jobs:
         run: |
           echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
 
+      - name: Extrair notas da versão
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          awk -v ver="$ver" '
+            function is_heading(line, v) {
+              return line == "## Rise Mode Linux Display " v || line == "## Rise Mode Linux Display v" v
+            }
+            is_heading($0, ver) { found = 1 }
+            found && /^## Rise Mode Linux Display / && !is_heading($0, ver) { exit }
+            found { lines[++n] = $0 }
+            END {
+              while (n > 0 && (lines[n] == "" || lines[n] == "---")) n--
+              for (i = 1; i <= n; i++) print lines[i]
+            }
+          ' release_notes.md > release-body.md
+          if [ ! -s release-body.md ]; then
+            echo "::warning::No changelog section for $ver; using the full release_notes.md"
+            cp release_notes.md release-body.md
+          fi
+          echo "--- release-body.md ---"
+          cat release-body.md
+
       - name: Construir pacote .deb
         run: |
           chmod 755 packaging/deb/DEBIAN/postinst packaging/deb/DEBIAN/prerm packaging/deb/DEBIAN/postrm
-          mkdir -p packaging/deb/usr/bin
+          mkdir -p packaging/deb/usr/bin packaging/deb/usr/share/doc/rise-mode-lcd
           cp rise-mode-lcd-x86_64 packaging/deb/usr/bin/rise-mode-lcd-x86_64
           sed -i "s/^Version:.*/Version: ${VERSION}-1/" packaging/deb/DEBIAN/control
+          gzip -9 -c release-body.md > packaging/deb/usr/share/doc/rise-mode-lcd/changelog.gz
           dpkg-deb --build --root-owner-group packaging/deb "rise-mode-lcd_${VERSION}-1_amd64.deb"
           ls -la *.deb
 
@@ -93,28 +116,6 @@ jobs:
             (cd x86_64 && sha256sum rise-mode-lcd-*.rpm) >> SHA256SUMS
           fi
           cat SHA256SUMS
-
-      - name: Extrair notas da versão
-        run: |
-          ver="${GITHUB_REF_NAME#v}"
-          awk -v ver="$ver" '
-            function is_heading(line, v) {
-              return line == "## Rise Mode Linux Display " v || line == "## Rise Mode Linux Display v" v
-            }
-            is_heading($0, ver) { found = 1 }
-            found && /^## Rise Mode Linux Display / && !is_heading($0, ver) { exit }
-            found { lines[++n] = $0 }
-            END {
-              while (n > 0 && (lines[n] == "" || lines[n] == "---")) n--
-              for (i = 1; i <= n; i++) print lines[i]
-            }
-          ' release_notes.md > release-body.md
-          if [ ! -s release-body.md ]; then
-            echo "::warning::No changelog section for $ver; using the full release_notes.md"
-            cp release_notes.md release-body.md
-          fi
-          echo "--- release-body.md ---"
-          cat release-body.md
 
       - name: Publicar release
         env:
