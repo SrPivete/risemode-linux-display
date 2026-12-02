@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")"
 
 CC=${CC:-cc}
-CFLAGS="-std=c11 -O2 -Wall -Wextra -fstack-protector-strong -D_FORTIFY_SOURCE=2"
+CFLAGS="-std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2"
 mkdir -p dist
 
 build() {

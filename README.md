@@ -174,7 +174,7 @@ Checks: installed binary, USB device `AA88:8666`, `/dev/hidraw*` interface and p
 | `Permission denied` | Run the installer and log out/in to apply the udev rule; for an immediate test, use `sudo ... --once` |
 | `no CPU temperature sensor found` | `sudo modprobe coretemp` (Intel) or `sudo modprobe k10temp` (AMD). On a VM use `--temp` only to test the display |
 | Display blinks 88/11 slowly | No CPU sensor (VM) — the daemon blinks E1 on purpose. `--once` pauses the daemon for 5s; stop the service for fixed-value tests |
-| `--probe` shows `out=11` | It is the HID descriptor size of this unit and the default send mode (`auto` falls back to 24 if the kernel refuses) |
+| `--probe` shows `desc=11` | It is the HID descriptor size of this unit and the default send mode (`auto` falls back to 24 if the kernel refuses) |
 | Display doesn't change | Run `--probe`; if there are two hidraw nodes, force with `--device`. Test `--report 11`, `24` and `both` with the daemon stopped |
 | OpenRGB conflict | Close OpenRGB or configure it to ignore the device |
 | Old service with `--tray` | Run `./install.sh install` again; the installer rewrites the unit |

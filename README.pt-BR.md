@@ -174,7 +174,7 @@ Verifica: binário instalado, dispositivo USB `AA88:8666`, interface `/dev/hidra
 | `Permission denied` | Rode o instalador e faça logout/login para aplicar a regra udev; para testar na hora, use `sudo ... --once` |
 | `no CPU temperature sensor found` | `sudo modprobe coretemp` (Intel) ou `sudo modprobe k10temp` (AMD). Em VM use `--temp` só para testar o display |
 | Display pisca 88/11 devagar | Sem sensor de CPU (VM), o daemon pisca E1 de propósito. O `--once` pausa o daemon por 5s; para testes fixos, pare o serviço |
-| `--probe` mostra `out=11` | É o tamanho do descritor HID desta unidade e o modo padrão de envio (`auto` cai para 24 se o kernel recusar) |
+| `--probe` mostra `desc=11` | É o tamanho do descritor HID desta unidade e o modo padrão de envio (`auto` cai para 24 se o kernel recusar) |
 | Display não muda | Rode `--probe`; se houver dois nós hidraw, force com `--device`. Teste `--report 11`, `24` e `both` com o daemon parado |
 | OpenRGB conflita | Feche o OpenRGB ou configure-o para ignorar o dispositivo |
 | Serviço antigo com `--tray` | Rode `./install.sh install` novamente; o instalador reescreve a unit |
