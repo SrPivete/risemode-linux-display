@@ -9,6 +9,8 @@ Daemon Linux que mostra a **temperatura da CPU** no display 7-segmentos do water
 
 **Idiomas:** Português (este arquivo) | [English](README.md)
 
+**Documentação:** [Wiki](https://github.com/SrPivete/risemode-linux-display/wiki) | [Comportamento oficial](docs/OFFICIAL-BEHAVIOR.md) | [Arquitetura](docs/ARCHITECTURE.md)
+
 ## Sobre
 
 Este projeto nasceu da **engenharia reversa** do software oficial Windows ("Rise Mode Temp CPU Driver R2.2") usando o **REA (Reverse Engineering Analyzer)** do repositório [morluto/rea](https://github.com/morluto/rea). O protocolo veio do driver original; arquitetura e código foram desenvolvidos com IA assistida ([OpenCode](https://opencode.ai) com modelos Free) e **validados em hardware real**.
