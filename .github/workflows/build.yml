@@ -21,5 +21,14 @@ jobs:
       - name: Compilar (-Werror)
         run: zig cc -target x86_64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -o rise-mode-lcd src/*.c
 
-      - name: Smoke (--help)
-        run: ./rise-mode-lcd --help
+      - name: Validar scripts shell
+        run: |
+          bash -n install.sh
+          bash -n build.sh
+          bash -n packaging/build-pkg.sh
+
+      - name: Smoke (--help, --version, --probe)
+        run: |
+          ./rise-mode-lcd --help
+          ./rise-mode-lcd --version
+          ./rise-mode-lcd --probe

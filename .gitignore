@@ -29,3 +29,6 @@ Thumbs.db
 /rise-mode-lcd
 /rise-mode-lcd-debug
 rpmbuild/
+
+# Contexto local para revisão por IA (não publicar)
+PROJECT_STATUS.md

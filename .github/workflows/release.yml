@@ -2,7 +2,7 @@ name: release
 
 on:
   push:
-    tags: ["v*", "0.*"]
+    tags: ["v*", "0.*", "1.*"]
 
 permissions:
   contents: write
@@ -13,6 +13,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Verificar versão da tag
+        run: |
+          src=$(sed -n 's/^#define APP_VERSION "\(.*\)"/\1/p' src/main.c)
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$src" != "$tag" ]; then
+            echo "::error::APP_VERSION=$src but tag=$tag"
+            exit 1
+          fi
+          echo "APP_VERSION=$src matches tag $GITHUB_REF_NAME"
 
       - name: Instalar Zig
         run: |
