@@ -34,7 +34,7 @@ install -m 0644 %{SOURCE1} %{buildroot}/usr/lib/systemd/system/rise-mode-lcd.ser
 install -m 0644 %{SOURCE2} %{buildroot}/usr/lib/udev/rules.d/99-rise-mode-lcd.rules
 
 %post
-systemctl daemon-reload
+systemctl daemon-reload 2>/dev/null || true
 systemctl enable rise-mode-lcd.service 2>/dev/null || true
 systemctl restart rise-mode-lcd.service 2>/dev/null || true
 udevadm control --reload-rules 2>/dev/null || true
