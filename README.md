@@ -1,6 +1,6 @@
 # risemode-linux-display
 
-[![Release](https://img.shields.io/github/v/release/SrPivete/risemode-linux-display)](https://github.com/SrPivete/risemode-linux-display/releases/latest)
+[![Release](https://img.shields.io/github/v/release/SrPivete/risemode-linux-display?include_prereleases&label=pre-release)](https://github.com/SrPivete/risemode-linux-display/releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/SrPivete/risemode-linux-display/build.yml?branch=main)](https://github.com/SrPivete/risemode-linux-display/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Linux-blue)
@@ -10,6 +10,8 @@ Linux daemon that shows the **CPU temperature** on the 7-segment display of the 
 **Languages:** [Português](README.pt-BR.md) | English (this file)
 
 **Documentation:** [Wiki](https://github.com/SrPivete/risemode-linux-display/wiki) | [Official behavior](docs/OFFICIAL-BEHAVIOR.md) | [Architecture](docs/ARCHITECTURE.md)
+
+> **Pre-1.0:** releases up to 0.3.x are marked as pre-release. The first stable release will be **1.0.0**; the CLI and behavior may still change.
 
 ## About
 

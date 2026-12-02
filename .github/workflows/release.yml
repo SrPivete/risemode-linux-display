@@ -96,6 +96,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set +e
+          PRERELEASE=""
+          LATEST=""
+          case "$VERSION" in
+            0.*) PRERELEASE="--prerelease"; LATEST="--latest=false" ;;
+          esac
           ASSETS="rise-mode-lcd-x86_64 rise-mode-lcd-x86_64-debug install.sh SHA256SUMS"
           if [ -f "rise-mode-lcd_${VERSION}-1_amd64.deb" ]; then
             ASSETS="$ASSETS rise-mode-lcd_${VERSION}-1_amd64.deb"
@@ -107,4 +112,5 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             $ASSETS \
             --title "Rise Mode Linux Display $GITHUB_REF_NAME" \
-            --notes-file release-body.md
+            --notes-file release-body.md \
+            $PRERELEASE $LATEST
