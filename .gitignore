@@ -29,6 +29,8 @@ Thumbs.db
 /rise-mode-lcd
 /rise-mode-lcd-debug
 rpmbuild/
+packaging/deb/usr/bin/rise-mode-lcd-x86_64
+tests/test_core
 
 # Contexto local para revisão por IA (não publicar)
 PROJECT_STATUS.md

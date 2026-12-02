@@ -16,13 +16,22 @@ jobs:
 
       - name: Verificar versão da tag
         run: |
-          src=$(sed -n 's/^#define APP_VERSION "\(.*\)"/\1/p' src/main.c)
           tag="${GITHUB_REF_NAME#v}"
-          if [ "$src" != "$tag" ]; then
-            echo "::error::APP_VERSION=$src but tag=$tag"
-            exit 1
-          fi
-          echo "APP_VERSION=$src matches tag $GITHUB_REF_NAME"
+          src=$(sed -n 's/^#define APP_VERSION "\(.*\)"/\1/p' src/main.c)
+          installer=$(sed -n 's/^VERSION="\([^"]*\)"/\1/p' install.sh | head -n1)
+          pkgbuild=$(sed -n 's/^VERSION="\([^"]*\)-1"/\1/p' packaging/build-pkg.sh | head -n1)
+          deb=$(sed -n 's/^Version:[[:space:]]*\(.*\)-1$/\1/p' packaging/deb/DEBIAN/control | head -n1)
+          rpm=$(sed -n 's/^Version:[[:space:]]*\(.*\)/\1/p' packaging/rpm/rise-mode-lcd.spec | head -n1)
+          fail=0
+          for pair in "src/main.c:$src" "install.sh:$installer" "packaging/build-pkg.sh:$pkgbuild" "packaging/deb/DEBIAN/control:$deb" "packaging/rpm/rise-mode-lcd.spec:$rpm"; do
+            file=${pair%%:*}; ver=${pair#*:}
+            if [ "$ver" != "$tag" ]; then
+              echo "::error::file=$file version='$ver' but tag='$tag'"
+              fail=1
+            fi
+          done
+          [ "$fail" -eq 0 ] || exit 1
+          echo "all version files match tag $GITHUB_REF_NAME"
 
       - name: Instalar Zig
         run: |
@@ -49,27 +58,29 @@ jobs:
 
       - name: Construir pacote .deb
         run: |
-          set +e
-          chmod 755 packaging/deb/DEBIAN/postinst packaging/deb/DEBIAN/prerm packaging/deb/DEBIAN/postrm 2>/dev/null || true
-          cp rise-mode-lcd-x86_64 packaging/deb/usr/bin/rise-mode-lcd-x86_64 2>/dev/null || true
-          sed -i "s/^Version:.*/Version: ${VERSION}-1/" packaging/deb/DEBIAN/control 2>/dev/null || true
-          dpkg-deb --build --root-owner-group packaging/deb "rise-mode-lcd_${VERSION}-1_amd64.deb" 2>/dev/null || echo "deb build falhou (não crítico)"
-          ls -la *.deb 2>/dev/null || true
+          chmod 755 packaging/deb/DEBIAN/postinst packaging/deb/DEBIAN/prerm packaging/deb/DEBIAN/postrm
+          mkdir -p packaging/deb/usr/bin
+          cp rise-mode-lcd-x86_64 packaging/deb/usr/bin/rise-mode-lcd-x86_64
+          sed -i "s/^Version:.*/Version: ${VERSION}-1/" packaging/deb/DEBIAN/control
+          dpkg-deb --build --root-owner-group packaging/deb "rise-mode-lcd_${VERSION}-1_amd64.deb"
+          ls -la *.deb
 
       - name: Construir pacote .rpm
         run: |
-          set +e
           cp rise-mode-lcd-x86_64 packaging/rpm/
           sed -i "s/^Version:.*/Version: ${VERSION}/" packaging/rpm/rise-mode-lcd.spec
-          rpmbuild -bb --define "_topdir $PWD/.rpmbuild" \
+          if ! rpmbuild -bb --define "_topdir $PWD/.rpmbuild" \
             --define "_sourcedir $PWD/packaging/rpm" \
             --define "_builddir $PWD/.rpmbuild/BUILD" \
             --define "_rpmdir $PWD" \
             --define "_srcrpmdir $PWD" \
-            packaging/rpm/rise-mode-lcd.spec > rpm.log 2>&1 || echo "rpm build falhou (não crítico)"
-          cat rpm.log 2>/dev/null || true
+            packaging/rpm/rise-mode-lcd.spec > rpm.log 2>&1; then
+            cat rpm.log
+            exit 1
+          fi
+          cat rpm.log
           rm -f packaging/rpm/rise-mode-lcd-x86_64
-          ls -la x86_64/*.rpm 2>/dev/null || echo "sem .rpm gerado"
+          ls -la x86_64/*.rpm
 
       - name: Gerar SHA256SUMS
         run: |

@@ -21,6 +21,9 @@ jobs:
       - name: Compilar (-Werror)
         run: zig cc -target x86_64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -o rise-mode-lcd src/*.c
 
+      - name: Testes
+        run: make test
+
       - name: Validar scripts shell
         run: |
           bash -n install.sh

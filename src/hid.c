@@ -95,6 +95,7 @@ int send_temp(int fd, int sz, int id, int temp, int mode)
     int desc = (sz>0 && sz<=REPORT_SIZE) ? sz : REPORT_SIZE;
     int payload_len = has_id ? desc : (desc > 0 ? desc - 1 : 0);
 
+    /* "both" is an ordered fallback: 24 first, descriptor if that write fails. */
     switch(mode){
     case REPORT_DESC:
         return write_report(fd, has_id ? desc : payload_len, buf);

@@ -1,5 +1,5 @@
 Name:           rise-mode-lcd
-Version:        0.3.1
+Version:        0.3.2
 Release:        1%{?dist}
 Summary:        CPU temperature on Rise Mode Aura Ice 7-segment display
 License:        MIT
@@ -54,5 +54,14 @@ udevadm control --reload-rules 2>/dev/null || true
 /usr/lib/udev/rules.d/99-rise-mode-lcd.rules
 
 %changelog
+* Wed Dec 02 2026 SrPivete <pivete@users.noreply.github.com> - 0.3.2-1
+- Installer fallback downloads all src/ modules again
+- Downloads use the version tag (0.x is a pre-release)
+- --once refreshes the 5 s lock; --probe initializes hidraw data
+- --report both documented as 24 then descriptor
+- CI version gate covers main.c, install.sh and packaging
+- Add make test for display/util/hid helpers
+- Stop committing the .deb binary
+
 * Tue Dec 01 2026 SrPivete <pivete@users.noreply.github.com> - 0.1.1-1
 - Initial RPM package

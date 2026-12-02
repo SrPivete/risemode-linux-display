@@ -81,7 +81,7 @@ The menu allows installing, updating, uninstalling, diagnosing, testing the temp
 #### Debian/Ubuntu (.deb)
 
 ```bash
-curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.3.1/rise-mode-lcd_0.3.1-1_amd64.deb -o rise-mode-lcd.deb
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.3.2/rise-mode-lcd_0.3.2-1_amd64.deb -o rise-mode-lcd.deb
 sudo dpkg -i rise-mode-lcd.deb
 sudo apt-get install -f   # if a dependency is missing
 ```
@@ -89,7 +89,7 @@ sudo apt-get install -f   # if a dependency is missing
 #### Fedora/RHEL (.rpm)
 
 ```bash
-curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.3.1/rise-mode-lcd-0.3.1-1.x86_64.rpm -o rise-mode-lcd.rpm
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.3.2/rise-mode-lcd-0.3.2-1.x86_64.rpm -o rise-mode-lcd.rpm
 sudo dnf install -y rise-mode-lcd.rpm
 ```
 
@@ -116,8 +116,8 @@ systemctl --user start rise-mode-lcd
 # Daemon with thermal alert + watchdog
 ~/.local/bin/rise-mode-lcd-x86_64 --threshold 80 --heartbeat
 
-# Custom interval (500 ms) / force a specific hidraw
-~/.local/bin/rise-mode-lcd-x86_64 --interval 500
+# Custom interval (2000 ms; below 1000 can fight the panel latch) / force a specific hidraw
+~/.local/bin/rise-mode-lcd-x86_64 --interval 2000
 ~/.local/bin/rise-mode-lcd-x86_64 --device hidraw3
 ```
 
@@ -130,9 +130,9 @@ systemctl --user start rise-mode-lcd
 | `--temp N` | Fixed temperature 0-99 (test/VM) |
 | `--threshold N` | Blinks when CPU is at N°C or more |
 | `--heartbeat` | Blinks as a watchdog |
-| `--interval MS` | Update interval (default 1000 ms) |
+| `--interval MS` | Update interval (default 1000 ms; below 1000 can fight the panel's ~1 Hz latch) |
 | `--device NAME` | Forces a hidraw (e.g. `hidraw1`, without `/dev/`) |
-| `--report MODE` | `auto` (default), `11` (descriptor), `24` or `both` — protocol diagnosis |
+| `--report MODE` | `auto` (default), `11` (descriptor), `24`, or `both` (`24`, then descriptor if it fails) — protocol diagnosis |
 | `-V, --version` | Prints the version |
 | `-h, --help` | Help |
 

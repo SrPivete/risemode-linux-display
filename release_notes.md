@@ -1,3 +1,22 @@
+## Rise Mode Linux Display 0.3.2
+
+Correções do instalador, testes e endurecimento pós-0.3.1. Ainda pré-1.0.
+Installer fixes, tests and hardening after 0.3.1. Still pre-1.0.
+
+### Novidades / What's new (0.3.2)
+
+- `install.sh`: o fallback de compilação volta a baixar e compilar todos os módulos de `src/` (a 0.3.0 dividiu o `main.c`) / source fallback downloads and compiles every `src/` module again
+- `install.sh`: downloads usam a tag da versão (`releases/download/$VERSION`), porque 0.x é pre-release e não tem “latest” / downloads use the version tag because 0.x has no “latest”
+- `install.sh`: `--once` renova o lock de 5 s; testes repetidos não são mais sobrescritos pelo daemon / `--once` refreshes the 5 s lock
+- `src/`: `--probe` inicializa os dados do hidraw, a reconexão atualiza o report size e writes de 0 bytes não travam / probe init, reconnect report size, zero-write guard
+- `--interval` abaixo de 1000 ms agora avisa que pode brigar com o latch de ~1 Hz do painel / sub-second intervals warn about the panel latch
+- `--report both` documentado como 24 e, se falhar, descriptor / `both` documented as 24 then descriptor
+- CI: gate de versão cobre `main.c`, `install.sh` e pacotes; `bash -n` e smoke `--help/--version/--probe` / CI version gate covers all version files
+- Testes: `make test` cobre `display_next`, `parse_num`, `parse_report`, `is_cpu_hwmon`, `read_file/read_long` e `send_temp` / `make test` covers the pure helpers and report layout
+- Empacotamento: o binário do `.deb` deixou de ser commitado e é gerado no build / the `.deb` binary is no longer committed
+
+---
+
 ## Rise Mode Linux Display 0.3.1
 
 Documentação do driver oficial e um diagnóstico de versão. Sem mudança de comportamento.

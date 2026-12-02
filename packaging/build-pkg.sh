@@ -6,9 +6,18 @@ set -eu
 ROOT=$(cd "$(dirname "$0")" && pwd)
 PKG_DIR="$ROOT/packaging"
 OUT_DIR="$ROOT/dist/pkg"
-VERSION="0.3.1-1"
+VERSION="0.3.2-1"
+BIN="$ROOT/dist/rise-mode-lcd-x86_64"
 
 mkdir -p "$OUT_DIR"
+
+if command -v dpkg-deb >/dev/null 2>&1 || command -v rpmbuild >/dev/null 2>&1; then
+    if [ ! -f "$BIN" ]; then
+        echo "Binário não encontrado: $BIN"
+        echo "Rode ./build.sh primeiro."
+        exit 1
+    fi
+fi
 
 echo "=============================================="
 echo "  Gerando pacotes .deb e .rpm"
@@ -21,6 +30,8 @@ echo ""
 # ------------------------------------------------------------------
 if command -v dpkg-deb >/dev/null 2>&1; then
     echo "[1/2] Construindo .deb..."
+    mkdir -p "$PKG_DIR/deb/usr/bin"
+    cp "$BIN" "$PKG_DIR/deb/usr/bin/rise-mode-lcd-x86_64"
     dpkg-deb --build "$PKG_DIR/deb" "$OUT_DIR/rise-mode-lcd_${VERSION}_amd64.deb"
     echo "    OK: $OUT_DIR/rise-mode-lcd_${VERSION}_amd64.deb"
 else

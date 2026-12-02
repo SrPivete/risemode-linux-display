@@ -14,7 +14,7 @@ main.c ──► hid.c ──► /dev/hidrawN (USB HID, VID 0xAA88 PID 0x8666)
 | Module | Responsibility | Notes |
 |--------|----------------|-------|
 | `main.c` | CLI parsing, probe, daemon loop, test lock | Orchestration only; no protocol or sensor knowledge |
-| `hid.c` | Device discovery, HID report-descriptor parser, report writes, `--report` modes | The descriptor announces an 11-byte output report; byte[1] = temp 0-99. `--report 24/both` exercise the reverse-engineered variant |
+| `hid.c` | Device discovery, HID report-descriptor parser, report writes, `--report` modes | The descriptor announces an 11-byte output report; byte[1] = temp 0-99. `--report 24/both` exercise the reverse-engineered variant; `both` tries 24 first, then the descriptor |
 | `sensors.c` | CPU temperature | Intel: average of `Core N` (`coretemp`). AMD: `Tdie`/`Tccd` max, `Tctl` fallback (`k10temp`/`zenpower`). Falls back to thermal zones |
 | `display.c` | Value to show per cycle | Pure function of `(code, temp, blink, iter)` — trivial to unit-test |
 | `util.c` | `log_msg`, tolerant/strict sysfs readers | Cross-cutting helpers |

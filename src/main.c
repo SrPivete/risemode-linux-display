@@ -33,7 +33,7 @@
 #include "util.h"
 
 #define INTERVAL_MS 1000 /* official driver uses a 1000 ms timer (docs/OFFICIAL-BEHAVIOR.md) */
-#define APP_VERSION "0.3.1"
+#define APP_VERSION "0.3.2"
 #define TEST_LOCK_TTL 5
 
 static volatile sig_atomic_t g_shutdown = 0;
@@ -86,7 +86,7 @@ static void do_probe(int report_mode)
 }
 
 static void usage(const char *a)
-{ fprintf(stderr,"Usage: %s [opts]\n  --once          one shot\n  --probe         list sensors/hidraw\n  --temp N        fixed temp (0-99)\n  --threshold N   blink if >= N°C\n  --heartbeat     blink as watchdog\n  --interval MS   update ms (default %d)\n  --device PATH   force hidraw\n  --report MODE   auto|11|24|both (default auto)\n  -V,--version    print version\n  -h,--help       this\n",a,INTERVAL_MS); }
+{ fprintf(stderr,"Usage: %s [opts]\n  --once          one shot\n  --probe         list sensors/hidraw\n  --temp N        fixed temp (0-99)\n  --threshold N   blink if >= N°C\n  --heartbeat     blink as watchdog\n  --interval MS   update ms (default %d)\n  --device PATH   force hidraw\n  --report MODE   auto|11|24|both (both = 24, then desc)\n  -V,--version    print version\n  -h,--help       this\n",a,INTERVAL_MS); }
 
 int main(int argc,char **argv)
 {
@@ -121,6 +121,8 @@ int main(int argc,char **argv)
         int r=send_temp(fd,sz,hd.out_id,temp,report_mode); if(r)log_msg("write failed"); else{mark_test();printf("%s: %d C\n",dev,temp);}
         close(fd); return r;
     }
+
+    if(interval<1000)log_msg("warning: --interval below 1000 ms can fight the panel's ~1 Hz latch");
 
     for(;;){
         if(g_shutdown) break;
