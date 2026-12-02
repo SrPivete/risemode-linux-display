@@ -19,18 +19,21 @@ set_paths() {
         SERVICE_DIR="/etc/systemd/system"
         SERVICE_NAME="rise-mode-lcd.service"
         AUTOSTART_DIR=""
+        MODE_FLAG=" --system"
     else
         BIN_DIR="$HOME/.local/bin"
         SERVICE_DIR="$HOME/.config/systemd/user"
         SERVICE_NAME="rise-mode-lcd.service"
         AUTOSTART_DIR="$HOME/.config/autostart"
+        MODE_FLAG=""
     fi
     BIN_PATH="$BIN_DIR/$BIN"
     SERVICE_PATH="$SERVICE_DIR/$SERVICE_NAME"
     AUTOSTART_PATH="$AUTOSTART_DIR/rise-mode-lcd.desktop"
     UDEV_RULE="/etc/udev/rules.d/99-rise-mode-lcd.rules"
     RAW_URL="https://raw.githubusercontent.com/$REPO/main"
-    RELEASE_URL="https://github.com/$REPO/releases/latest/download"
+    # 0.x releases are pre-release, so /releases/latest/download returns 404.
+    RELEASE_URL="https://github.com/$REPO/releases/download/$VERSION"
 }
 
 set_paths
@@ -88,20 +91,26 @@ fetch() {
     fi
 }
 
-fetch_source() {
+SRC_MODULES="main.c util.c hid.c sensors.c display.c"
+SRC_HEADERS="util.h hid.h sensors.h display.h"
+
+fetch_sources() {
     # raw.githubusercontent primeiro (sem rate limit); API do GitHub só como fallback
-    if fetch "$RAW_URL/src/main.c" "$1" 2>/dev/null && grep -q 'int main' "$1"; then
-        return 0
-    fi
-    if command -v curl >/dev/null 2>&1; then
-        if curl -fsSL --connect-timeout 15 \
-            -H "Accept: application/vnd.github.raw" \
-            "https://api.github.com/repos/$REPO/contents/src/main.c" -o "$1" 2>/dev/null \
-            && grep -q 'int main' "$1"; then
-            return 0
+    local dir="$1" f
+    mkdir -p "$dir"
+    for f in $SRC_MODULES $SRC_HEADERS; do
+        if fetch "$RAW_URL/src/$f" "$dir/$f" 2>/dev/null; then
+            continue
         fi
-    fi
-    return 1
+        if command -v curl >/dev/null 2>&1; then
+            curl -fsSL --connect-timeout 15 \
+                -H "Accept: application/vnd.github.raw" \
+                "https://api.github.com/repos/$REPO/contents/src/$f" -o "$dir/$f" 2>/dev/null || return 1
+        else
+            return 1
+        fi
+    done
+    grep -q 'int main' "$dir/main.c" 2>/dev/null
 }
 
 sha256_verify() {
@@ -199,38 +208,42 @@ download_release() {
 }
 
 compile_source() {
-    local tmpdir src logfile tmpbin compiler self_dir
+    local tmpdir srcdir logfile tmpbin compiler self_dir
     install_build_deps || return 1
     compiler=$(find_cc) || { err "Nenhum compilador C encontrado."; return 1; }
     tmpdir=$(mktemp -d) || return 1
-    src="$tmpdir/main.c"
+    srcdir="$tmpdir/src"
     logfile="$tmpdir/build.log"
-    mkdir -p "$BIN_DIR"
-    tmpbin=$(mktemp "$BIN_DIR/.${BIN}.build.XXXXXX") || return 1
+    mkdir -p "$BIN_DIR" "$srcdir"
 
     self_dir=""
     if [[ -f "$0" ]]; then
         self_dir=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
     fi
     if [[ -n "$self_dir" && -f "$self_dir/src/main.c" ]]; then
-        log "Usando src/main.c local..."
-        cp "$self_dir/src/main.c" "$src"
+        log "Usando src/ local..."
+        cp "$self_dir"/src/*.c "$self_dir"/src/*.h "$srcdir/" || {
+            rm -rf "$tmpdir"
+            err "Não foi possível copiar src/ local."
+            return 1
+        }
     else
         log "Baixando código-fonte..."
-        if ! fetch_source "$src"; then
+        if ! fetch_sources "$srcdir"; then
             rm -rf "$tmpdir"
-            err "Não foi possível baixar src/main.c"
+            err "Não foi possível baixar src/"
             return 1
         fi
     fi
-    if ! grep -q 'int main' "$src" 2>/dev/null || ! grep -q 'rise-mode' "$src" 2>/dev/null; then
+    if ! grep -q 'int main' "$srcdir/main.c" 2>/dev/null || ! grep -q 'rise-mode' "$srcdir/main.c" 2>/dev/null; then
         rm -rf "$tmpdir"
-        err "O arquivo de código não parece ser o main.c deste projeto."
+        err "O código baixado não parece ser o src/ deste projeto."
         return 1
     fi
 
+    tmpbin=$(mktemp "$BIN_DIR/.${BIN}.build.XXXXXX") || { rm -rf "$tmpdir"; return 1; }
     log "Compilando (isso leva alguns segundos)..."
-    if ! "$compiler" -std=c11 -O2 -Wall -Wextra -fstack-protector-strong -D_FORTIFY_SOURCE=2 -o "$tmpbin" "$src" 2>"$logfile"; then
+    if ! "$compiler" -std=c11 -O2 -Wall -Wextra -fstack-protector-strong -D_FORTIFY_SOURCE=2 -I"$srcdir" -o "$tmpbin" "$srcdir"/*.c 2>"$logfile"; then
         err "Falha na compilação:"
         tail -n 15 "$logfile" >&2
         rm -rf "$tmpdir"
@@ -425,7 +438,7 @@ do_doctor() {
     else
         echo "    --  não instalado ($BIN_PATH)"
         echo
-        echo "Rode: ./install.sh install${INSTALL_MODE:+, --system}"
+        echo "Rode: ./install.sh install${MODE_FLAG}"
         return 1
     fi
     echo
@@ -518,7 +531,7 @@ do_test() {
     fi
     t=$((10#$t))
     if [[ ! -x "$BIN_PATH" ]]; then
-        err "Binário não instalado. Rode: ./install.sh install${INSTALL_MODE:+, --system}"
+        err "Binário não instalado. Rode: ./install.sh install${MODE_FLAG}"
         return 1
     fi
     if "$BIN_PATH" --temp "$t" --once; then
@@ -529,7 +542,7 @@ do_test() {
 }
 
 do_enable() {
-    [[ -x "$BIN_PATH" ]] || { err "Instale primeiro: ./install.sh install${INSTALL_MODE:+, --system}"; return 1; }
+    [[ -x "$BIN_PATH" ]] || { err "Instale primeiro: ./install.sh install${MODE_FLAG}"; return 1; }
     install_service || return 1
     log "Auto-start habilitado."
 }
@@ -580,13 +593,16 @@ main_menu() {
     done
 }
 
+args=()
 for arg in "$@"; do
     if [[ "$arg" == "--system" ]]; then
         INSTALL_MODE="system"
         set_paths
-        break
+    else
+        args+=("$arg")
     fi
 done
+set -- "${args[@]+"${args[@]}"}"
 
 ACTION="${1:-}"
 case "$ACTION" in
@@ -596,7 +612,6 @@ case "$ACTION" in
     --auto|auto|install) ACTION="install" ;;
     -h|--help|help) usage; exit 0 ;;
     --interactive|interactive|menu) ACTION="menu" ;;
-    --system) ACTION="install" ;;
     update|uninstall|remove|doctor|enable|disable|status|test) ;;
     *) err "Opção desconhecida: $ACTION"; usage; exit 2 ;;
 esac
