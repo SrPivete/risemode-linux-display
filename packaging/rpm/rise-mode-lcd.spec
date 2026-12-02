@@ -1,5 +1,5 @@
 Name:           rise-mode-lcd
-Version:        0.2.14
+Version:        0.3.0
 Release:        1%{?dist}
 Summary:        CPU temperature on Rise Mode Aura Ice 7-segment display
 License:        MIT

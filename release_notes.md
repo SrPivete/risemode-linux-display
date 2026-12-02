@@ -1,3 +1,18 @@
+## Rise Mode Linux Display 0.3.0
+
+Refactor estrutural e documentação — nenhuma mudança de comportamento.
+Structural refactor and documentation — no behavior change.
+
+### Novidades / What's new (0.3.0)
+
+- C dividido em módulos com headers: `src/{main,util,hid,sensors,display}.c` — `main.c` só inicializa e orquestra / C split into headered modules — `main.c` only initializes and orchestrates
+- `Makefile` novo e gate de compilação no CI a cada push / new `Makefile` and a CI compile gate on every push
+- `README.md` agora em inglês (padrão internacional); português em `README.pt-BR.md` / README now in English; Portuguese in `README.pt-BR.md`
+- Cabeçalhos sem emoji e `docs/ARCHITECTURE.md` com mapa de módulos, comportamento do painel e decisões / emoji-free headers and an architecture doc with module map, panel behavior and decisions
+- Valide o comportamento idêntico na VM: `--probe`, `--temp N --once`, `--threshold`, `--heartbeat` / validate identical behavior on your VM
+
+---
+
 ## Rise Mode Linux Display 0.2.14
 
 Correção do "pisca brigando" — descoberta de hardware: o painel faz latch a ~1 Hz.
