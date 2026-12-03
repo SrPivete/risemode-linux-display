@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install.sh — Rise Mode Linux Display 1.1.0
+# install.sh — Rise Mode Linux Display 1.1.1
 #
 # Auto:      curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | bash
 # Menu:      git clone https://github.com/SrPivete/risemode-linux-display && cd risemode-linux-display && ./install.sh
@@ -7,7 +7,7 @@
 
 set -uo pipefail
 
-VERSION="1.1.0"
+VERSION="1.1.1"
 REPO="SrPivete/risemode-linux-display"
 
 # Binário por arquitetura: x86_64 (principal) e aarch64 (alpha — sem display testado).

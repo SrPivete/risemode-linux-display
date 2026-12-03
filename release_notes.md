@@ -1,3 +1,16 @@
+## Rise Mode Linux Display 1.1.1
+
+**Test pre-release**: primeira release com **build attestations** — cada asset recebe um documento assinado pela identidade do CI (keyless, sem chaves). Nenhuma mudança de código; valide com:
+**Test pre-release**: first release with **build attestations** — every asset gets a document signed by the CI identity (keyless, no keys). No code changes; validate with:
+
+```bash
+gh attestation verify rise-mode-lcd-x86_64 -R SrPivete/risemode-linux-display
+```
+
+Também nesta release: `SECURITY.md` (política de segurança) e dependabot para as GitHub Actions.
+
+---
+
 ## Rise Mode Linux Display 1.1.0
 
 **Primeira pre-release de teste do ciclo 1.x** — tudo antes da 2.0.0 sai como pre-release (otimizações, dispositivos, debug, pedidos). A 1.0.0 continua sendo a stable/latest.
