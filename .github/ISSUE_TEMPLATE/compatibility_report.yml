@@ -1,0 +1,64 @@
+name: Compatibility report
+description: Report how rise-mode-lcd behaves with your cooler / CPU / architecture
+labels: [compatibility]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! Run the daemon binary with `--probe` and paste the
+        full output below. On VMs and non-Intel CPUs it is normal to see
+        "CPU sensor not found" — that is still useful information.
+  - type: dropdown
+    id: brand
+    attributes:
+      label: Cooler brand
+      options:
+        - Rise Mode
+        - Husky
+        - Other / unknown
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Cooler model
+      description: e.g. "Husky Glacier 240 mm HWT600PT" or "Rise Mode Aura Ice RM-WAI-01-ARGB"
+    validations:
+      required: true
+  - type: input
+    id: cpu
+    attributes:
+      label: CPU
+      description: e.g. "Intel Xeon E5-2697A v4" / "AMD Ryzen 7 5800X" / "RockChip RK3566 (ARM)"
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Distro, kernel and architecture
+      description: e.g. "Fedora 44, kernel 6.x, x86_64 — paste `uname -a`"
+    validations:
+      required: true
+  - type: textarea
+    id: probe
+    attributes:
+      label: "Full --probe output"
+      description: "/usr/bin/rise-mode-lcd-x86_64 --probe (or the aarch64 binary on ARM)"
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Works (display shows temperature)
+        - Works with issues (describe below)
+        - Does not work
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Display behavior, journal errors, photos/GIF links, anything unusual

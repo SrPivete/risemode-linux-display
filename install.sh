@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install.sh — Rise Mode Linux Display 1.0.0
+# install.sh — Rise Mode Linux Display 1.1.0
 #
 # Auto:      curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | bash
 # Menu:      git clone https://github.com/SrPivete/risemode-linux-display && cd risemode-linux-display && ./install.sh
@@ -7,9 +7,15 @@
 
 set -uo pipefail
 
-VERSION="1.0.0"
+VERSION="1.1.0"
 REPO="SrPivete/risemode-linux-display"
-BIN="rise-mode-lcd-x86_64"
+
+# Binário por arquitetura: x86_64 (principal) e aarch64 (alpha — sem display testado).
+case "$(uname -m)" in
+    x86_64)        BIN="rise-mode-lcd-x86_64" ;;
+    aarch64|arm64) BIN="rise-mode-lcd-aarch64" ;;
+    *) echo "Arquitetura não suportada: $(uname -m). Binários disponíveis: x86_64, aarch64." >&2; exit 2 ;;
+esac
 
 INSTALL_MODE="user"
 

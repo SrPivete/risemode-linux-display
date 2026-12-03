@@ -50,7 +50,9 @@ jobs:
             -o rise-mode-lcd-x86_64 src/*.c
           zig cc -target x86_64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -g \
             -o rise-mode-lcd-x86_64-debug src/*.c
-          file rise-mode-lcd-x86_64
+          zig cc -target aarch64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -static -s \
+            -o rise-mode-lcd-aarch64 src/*.c
+          file rise-mode-lcd-x86_64 rise-mode-lcd-aarch64
 
       - name: Extrair versão da tag
         run: |
@@ -86,7 +88,8 @@ jobs:
           sed -i "s/^Version:.*/Version: ${VERSION}-1/" packaging/deb/DEBIAN/control
           gzip -9 -c release-body.md > packaging/deb/usr/share/doc/rise-mode-lcd/changelog.gz
           dpkg-deb --build --root-owner-group packaging/deb "rise-mode-lcd_${VERSION}-1_amd64.deb"
-          ls -la *.deb
+          cp "rise-mode-lcd_${VERSION}-1_amd64.deb" rise-mode-lcd_amd64.deb
+          ls -la *.deb rise-mode-lcd_amd64.deb
 
       - name: Construir pacote .rpm
         run: |
@@ -103,19 +106,37 @@ jobs:
           fi
           cat rpm.log
           rm -f packaging/rpm/rise-mode-lcd-x86_64
-          ls -la x86_64/*.rpm
+          cp x86_64/rise-mode-lcd-*.rpm rise-mode-lcd.x86_64.rpm
+          ls -la rise-mode-lcd.x86_64.rpm
 
       - name: Gerar SHA256SUMS
         run: |
-          sha256sum rise-mode-lcd-x86_64 rise-mode-lcd-x86_64-debug install.sh > SHA256SUMS
-          DEB="rise-mode-lcd_${VERSION}-1_amd64.deb"
-          if [ -f "$DEB" ]; then
-            sha256sum "$DEB" >> SHA256SUMS
-          fi
-          if ls x86_64/rise-mode-lcd-*.rpm >/dev/null 2>&1; then
-            (cd x86_64 && sha256sum rise-mode-lcd-*.rpm) >> SHA256SUMS
-          fi
+          sha256sum rise-mode-lcd-x86_64 rise-mode-lcd-x86_64-debug rise-mode-lcd-aarch64 install.sh > SHA256SUMS
+          if [ -f rise-mode-lcd_amd64.deb ]; then sha256sum rise-mode-lcd_amd64.deb >> SHA256SUMS; fi
+          if [ -f rise-mode-lcd.x86_64.rpm ]; then sha256sum rise-mode-lcd.x86_64.rpm >> SHA256SUMS; fi
           cat SHA256SUMS
+
+      - name: Assinar SHA256SUMS (minisign)
+        env:
+          MINISIGN_SECKEY: ${{ secrets.MINISIGN_SECKEY }}
+          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+          MINISIGN_PUB: ${{ secrets.MINISIGN_PUB }}
+        run: |
+          if [ -z "$MINISIGN_SECKEY" ] || [ -z "$MINISIGN_PUB" ]; then
+            echo "::warning::minisign secrets ausentes; SHA256SUMS nao assinado"
+            exit 0
+          fi
+          sudo apt-get install -y -qq minisign || true
+          if ! command -v minisign >/dev/null 2>&1; then
+            echo "::warning::minisign indisponivel no runner; seguindo sem assinatura"
+            exit 0
+          fi
+          printf '%s\n' "$MINISIGN_SECKEY" > minisign.key
+          printf '%s\n' "$MINISIGN_PUB" > minisign.pub
+          minisign -Sm SHA256SUMS -s minisign.key -p minisign.pub \
+            && ls -la SHA256SUMS.minisig \
+            || { echo "::warning::assinatura falhou; seguindo sem assinatura"; rm -f SHA256SUMS.minisig; }
+          rm -f minisign.key
 
       - name: Publicar release
         env:
@@ -129,14 +150,10 @@ jobs:
             2.*) : ;;
             *) PRERELEASE="--prerelease"; LATEST="--latest=false" ;;
           esac
-          ASSETS="rise-mode-lcd-x86_64 rise-mode-lcd-x86_64-debug install.sh SHA256SUMS"
-          if [ -f "rise-mode-lcd_${VERSION}-1_amd64.deb" ]; then
-            ASSETS="$ASSETS rise-mode-lcd_${VERSION}-1_amd64.deb"
-          fi
-          RPM=$(ls x86_64/rise-mode-lcd-*.rpm 2>/dev/null | head -n1 || true)
-          if [ -n "$RPM" ]; then
-            ASSETS="$ASSETS $RPM"
-          fi
+          ASSETS="rise-mode-lcd-x86_64 rise-mode-lcd-x86_64-debug rise-mode-lcd-aarch64 install.sh SHA256SUMS"
+          [ -f rise-mode-lcd_amd64.deb ] && ASSETS="$ASSETS rise-mode-lcd_amd64.deb"
+          [ -f rise-mode-lcd.x86_64.rpm ] && ASSETS="$ASSETS rise-mode-lcd.x86_64.rpm"
+          [ -f SHA256SUMS.minisig ] && ASSETS="$ASSETS SHA256SUMS.minisig"
           gh release create "$GITHUB_REF_NAME" \
             $ASSETS \
             --title "Rise Mode Linux Display $GITHUB_REF_NAME" \

@@ -24,6 +24,9 @@ jobs:
       - name: Compilar (-Werror, musl estático)
         run: zig cc -target x86_64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -o rise-mode-lcd src/*.c
 
+      - name: Compilar aarch64 (-Werror, compile-only)
+        run: zig cc -target aarch64-linux-musl -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 -o rise-mode-lcd-aarch64 src/*.c
+
       - name: Testes
         run: make test
 

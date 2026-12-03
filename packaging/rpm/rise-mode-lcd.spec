@@ -1,5 +1,5 @@
 Name:           rise-mode-lcd
-Version:        1.0.0
+Version:        1.1.0
 Release:        1%{?dist}
 Summary:        CPU temperature on Rise Mode Aura Ice 7-segment display
 License:        MIT
@@ -54,6 +54,11 @@ udevadm control --reload-rules 2>/dev/null || true
 /usr/lib/udev/rules.d/99-rise-mode-lcd.rules
 
 %changelog
+* Wed Dec 03 2026 SrPivete <pivete@users.noreply.github.com> - 1.1.0-1
+- aarch64 (ARM64) alpha build; arch-aware installer
+- Version-less release asset names; minisign CI step (dormant)
+- Compatibility report issue template
+
 * Wed Dec 02 2026 SrPivete <pivete@users.noreply.github.com> - 1.0.0-1
 - First stable release: sensor fix from 0.3.4 validated on bare metal
 - Support matrix in the README (Intel validated; AMD awaiting reports)

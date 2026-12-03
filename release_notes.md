@@ -1,3 +1,18 @@
+## Rise Mode Linux Display 1.1.0
+
+**Primeira pre-release de teste do ciclo 1.x** — tudo antes da 2.0.0 sai como pre-release (otimizações, dispositivos, debug, pedidos). A 1.0.0 continua sendo a stable/latest.
+**First test pre-release of the 1.x cycle** — everything before 2.0.0 ships as pre-release (optimizations, devices, debug, requests). 1.0.0 remains the stable/latest.
+
+### Novidades / What's new (1.1.0)
+
+- **Build aarch64 (ARM64) alpha**: binário estático novo no release; compilação validada no CI e start/`--probe` testados em ARM64 (Orange Pi 3B / RK3566). Ligar o display via ARM não é o foco — relatos de ARM são bem-vindos no template de compatibilidade / **aarch64 (ARM64) alpha build**: new static binary in the release; compilation validated in CI and start/`--probe` tested on ARM64 (Orange Pi 3B / RK3566). Driving the display from ARM is not the focus
+- `install.sh` agora **detecta a arquitetura** (x86_64/aarch64) e baixa o binário certo; arquiteturas não suportadas falham com mensagem clara / the installer now **detects the architecture** and downloads the right binary; unsupported architectures fail with a clear message
+- Assets do release **sem versão no nome** (`rise-mode-lcd_amd64.deb`, `rise-mode-lcd.x86_64.rpm`) — nomes estáveis por release / version-less asset names for stable per-release links
+- **Assinatura minisign** do `SHA256SUMS` implementada no CI (dormante até `MINISIGN_SECKEY`/`MINISIGN_PUB`/`MINISIGN_PASSWORD` serem configurados como secrets) / minisign signing implemented in CI (dormant until the secrets are set)
+- Issue template **"Compatibility report"** para coletar relatos de coolers, CPUs e arquiteturas / issue template to collect cooler, CPU and architecture reports
+
+---
+
 ## Rise Mode Linux Display 1.0.0
 
 **Primeira release estável.** Estado validado em hardware real e bare metal (Fedora 44 e Debian).
