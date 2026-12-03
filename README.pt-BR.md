@@ -35,8 +35,9 @@ Detalhes de timing e do pacote recuperados do driver original estão em [`docs/O
 | **Intel** (`coretemp`) | Média dos canais `Core N` (fallback: `Package id 0`) | **Validado em bare metal** — Xeon E5-2697A v4, stress de 90 s em todas as threads comparado com `sensors`/`btop`: daemon = média dos cores em todas as amostras |
 | **AMD** (`k10temp`, `zenpower`) | `Tdie` → `Tccd` (chiplet mais quente) → `Tctl` | **Suportado no código, aguardando relatos da comunidade** |
 | Outros / VMs | Zonas de `/sys/class/thermal` (`x86_pkg_temp`) | Caminho de fallback (VMs geralmente não têm sensor real de CPU — use `--temp`) |
+| ARM64 (`aarch64`) | depende do hardware (não há `coretemp`/`k10temp` em ARM) | **Build alpha disponível** — binário compila e inicia em Linux ARM64 (start/probe testado no Orange Pi 3B / RK3566); ligar o display via ARM não é o foco do projeto |
 
-**Sistema**: Linux x86_64 (binário estático musl; `.deb`, `.rpm` ou avulso). **Builds ARM/aarch64 ainda não são distribuídas** — abra uma issue se precisar.
+**Sistema**: Linux x86_64 (estável; `.deb`, `.rpm` ou avulso) e um **binário alpha aarch64 (ARM64)**. Testadores de ARM: abram um [relato de compatibilidade](https://github.com/SrPivete/risemode-linux-display/issues/new/choose).
 
 ## Hardware e compatibilidade
 
