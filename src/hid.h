@@ -17,6 +17,11 @@ enum { REPORT_AUTO=0, REPORT_DESC=1, REPORT_24=2, REPORT_BOTH=3 };
    descriptor. Returns 1 when sys is the display; dev gets "/dev/hidrawN". */
 int get_hid_info(const char *sys, char *dev, size_t dn, struct hid_desc *hd);
 
+/* Pure HID report-descriptor parser (testable): fills r->out_len (bytes to
+   write, report-id slot included) and r->out_id (0 when the descriptor has
+   no report ID). Exported for the unit tests. */
+void parse_hid_desc(const uint8_t *d, size_t n, struct hid_desc *r);
+
 /* Finds the display hidraw (largest output report wins); forced = a hidraw
    name without /dev/. Returns 1 and fills dev/hd, 0 if not found. */
 int find_hidraw(const char *forced, char *dev, size_t dn, struct hid_desc *hd);

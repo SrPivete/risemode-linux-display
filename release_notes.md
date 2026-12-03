@@ -1,3 +1,17 @@
+## Rise Mode Linux Display 0.3.4
+
+**Correção de temperatura reportada em teste real (bare metal Fedora/Debian).**
+**Temperature fix reported by real-hardware testing (Fedora/Debian bare metal).**
+
+### Novidades / What's new (0.3.4)
+
+- **Correção importante**: o filtro de arquivos hwmon aceitava `temp*_crit`, `temp*_max` e `temp*_crit_alarm` como se fossem leituras de temperatura (armadilha do `sscanf`: o `%d` casa e o sufixo literal nunca é verificado). Nos Intel, a média dos núcleos somava os limites TjMax (93 °C) e high (83 °C), inflando o display em ~20 °C (ex.: 36 °C reais → 52–55 no painel) / **Major fix**: the hwmon file filter accepted `temp*_crit`, `temp*_max` and `temp*_crit_alarm` as if they were temperature readings (sscanf pitfall: `%d` matches, the literal suffix is never verified). On Intel the core average summed the TjMax (93 °C) and high (83 °C) limits, inflating the display by ~20 °C (e.g. 36 °C real → 52–55 on the panel)
+- Novo helper `temp_input_index()` com testes que cobrem exatamente esse caso / new `temp_input_index()` helper with tests covering exactly that case
+- `--probe` não imprime mais arquivos de limite como temperaturas (as linhas duplicadas por núcleo sumiram) / `--probe` no longer prints limit files as temperatures (per-core duplicate lines are gone)
+- `parse_hid_desc()` exposto no `hid.h` e travado com o **descritor real de 27 bytes** do dispositivo, capturado em bare metal com `usbhid-dump` (`out_len=11`, `out_id=0`), + vetor sintético com Report ID / `parse_hid_desc()` exposed in `hid.h` and locked with the **real 27-byte descriptor** captured on bare metal via `usbhid-dump` (`out_len=11`, `out_id=0`), plus a synthetic Report-ID vector
+
+---
+
 ## Rise Mode Linux Display 0.3.3
 
 Robustez do instalador, testes com gcc e documentação de compatibilidade. Ainda pré-1.0.

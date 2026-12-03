@@ -14,7 +14,7 @@
 #define HID_MAX_ITEMS 32   /* distinct output report ids tracked */
 #define HID_MAX_BITS  65536 /* cap for malformed size*count */
 
-static void parse_hid_desc(const uint8_t *d, size_t n, struct hid_desc *r)
+void parse_hid_desc(const uint8_t *d, size_t n, struct hid_desc *r)
 {
     struct { int id, bits; } out[HID_MAX_ITEMS]; int noc=0, id=0, has_id=0, best=0; uint32_t sz=0, cnt=0;
     r->out_len=0; r->out_id=0;

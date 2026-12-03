@@ -42,6 +42,18 @@ static void test_util(void)
     CHECK(parse_num("", &v) == -1);
     CHECK(parse_num("99999999999999999999", &v) == -1);
 
+    /* hwmon filename filter: only tempN_input may match (the sscanf pitfall
+       inflated the displayed temperature with crit/max/alarm files) */
+    CHECK(temp_input_index("temp1_input") == 1);
+    CHECK(temp_input_index("temp10_input") == 10);
+    CHECK(temp_input_index("temp17_input") == 17);
+    CHECK(temp_input_index("temp10_crit") == -1);
+    CHECK(temp_input_index("temp10_max") == -1);
+    CHECK(temp_input_index("temp10_crit_alarm") == -1);
+    CHECK(temp_input_index("temp_input") == -1);
+    CHECK(temp_input_index("temp10") == -1);
+    CHECK(temp_input_index("name") == -1);
+
     char path[] = "/tmp/rml-test-XXXXXX";
     int fd = mkstemp(path);
     CHECK(fd >= 0);
@@ -57,6 +69,37 @@ static void test_util(void)
         unlink(path);
     }
     CHECK(read_long("/nonexistent-rml-test", -7) == -7);
+}
+
+static void test_hid_desc(void)
+{
+    struct hid_desc r;
+
+    /* Real descriptor of the Rise Mode / Husky display, captured on bare
+       metal with: sudo usbhid-dump -d aa88:8666 -e descriptor (27 bytes).
+       Output report: 10 bytes x 8 bits, no report ID. */
+    static const uint8_t real_desc[] = {
+        0x05,0x01,0x09,0x00,0xA1,0x01,0x15,0x00,0x25,0xFF,0x19,0x01,
+        0x29,0x08,0x95,0x0A,0x75,0x08,0x81,0x02,0x19,0x01,0x29,0x08,
+        0x91,0x02,0xC0
+    };
+    parse_hid_desc(real_desc, sizeof real_desc, &r);
+    CHECK(r.out_len == 11); /* (80 bits + 7)/8 + 1 id slot */
+    CHECK(r.out_id == 0);
+
+    /* Same layout with an explicit Report ID (1): id must be detected. */
+    static const uint8_t id_desc[] = {
+        0x05,0x01,0x09,0x00,0xA1,0x01,0x15,0x00,0x25,0xFF,
+        0x85,0x01,                      /* Report ID (1) */
+        0x19,0x01,0x29,0x08,0x95,0x0A,0x75,0x08,0x91,0x02,0xC0
+    };
+    parse_hid_desc(id_desc, sizeof id_desc, &r);
+    CHECK(r.out_len == 11);
+    CHECK(r.out_id == 1);
+
+    /* Empty/garbage descriptors must not crash and must yield defaults. */
+    parse_hid_desc((const uint8_t *)"", 0, &r);
+    CHECK(r.out_len == 0 && r.out_id == 0);
 }
 
 static void test_hid(void)
@@ -117,6 +160,7 @@ int main(void)
     test_display();
     test_util();
     test_hid();
+    test_hid_desc();
 
     if (failures) {
         fprintf(stderr, "%d check(s) failed\n", failures);

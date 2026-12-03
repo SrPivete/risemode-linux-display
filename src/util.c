@@ -6,6 +6,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 void log_msg(const char *fmt, ...)
@@ -43,4 +44,13 @@ int parse_num(const char *s, long *out)
     long v=strtol(s,&e,10);
     if(e==s||*e!='\0'||errno==ERANGE)return -1;
     *out=v; return 0;
+}
+
+int temp_input_index(const char *name)
+{
+    /* sscanf alone would accept "temp10_crit" (the %d matches and the literal
+       suffix never gets checked) — the tail must be verified explicitly. */
+    int idx; char tail[16];
+    if (sscanf(name, "temp%d_%15s", &idx, tail) != 2) return -1;
+    return strcmp(tail, "input") == 0 ? idx : -1;
 }

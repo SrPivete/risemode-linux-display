@@ -16,4 +16,8 @@ long read_long(const char *path, long def);
 /* strict strtol: whole string must parse; 0 ok, -1 error */
 int parse_num(const char *s, long *out);
 
+/* "tempN_input" -> N; -1 when the file is not a temperature reading
+   (tempN_crit, tempN_max, tempN_crit_alarm... must NOT match). */
+int temp_input_index(const char *name);
+
 #endif

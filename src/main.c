@@ -33,7 +33,7 @@
 #include "util.h"
 
 #define INTERVAL_MS 1000 /* official driver uses a 1000 ms timer (docs/OFFICIAL-BEHAVIOR.md) */
-#define APP_VERSION "0.3.3"
+#define APP_VERSION "0.3.4"
 #define TEST_LOCK_TTL 5
 
 static volatile sig_atomic_t g_shutdown = 0;
@@ -87,8 +87,9 @@ static void probe_hwmon(void)
         if (!hd) continue;
         struct dirent *te;
         while ((te = readdir(hd))) {
-            int idx; long mv;
-            if (sscanf(te->d_name, "temp%d_input", &idx) != 1) continue;
+            int idx = temp_input_index(te->d_name);
+            long mv;
+            if (idx < 0) continue; /* skip _crit/_max/_crit_alarm etc. */
             snprintf(p, sizeof p, "%s/%s", dir, te->d_name);
             mv = read_long(p, -1);
             if (mv < 0) continue;

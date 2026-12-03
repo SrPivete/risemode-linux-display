@@ -23,8 +23,9 @@ int read_cpu_temp(float *out)
         DIR *hd=opendir(dir); if(!hd)continue;
         struct dirent *te; float sum=0; int cores=0; float tdie=-1,tctl=-1,tccd=-1;
         while((te=readdir(hd))){
-            int idx; long mv; char lp[PATH_MAX+32],lbl[64]={0};
-            if(sscanf(te->d_name,"temp%d_input",&idx)!=1)continue;
+            long mv; char lp[PATH_MAX+32],lbl[64]={0};
+            int idx = temp_input_index(te->d_name);
+            if(idx < 0) continue; /* skip _crit/_max/_crit_alarm etc. */
             snprintf(p,sizeof p,"%s/%s",dir,te->d_name); mv=read_long(p,-1); if(mv<0)continue;
             float t=(float)mv/1000.0f;
             snprintf(lp,sizeof lp,"%s/temp%d_label",dir,idx); read_file(lp,lbl,sizeof lbl);

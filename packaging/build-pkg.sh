@@ -6,7 +6,7 @@ set -eu
 ROOT=$(cd "$(dirname "$0")" && pwd)
 PKG_DIR="$ROOT/packaging"
 OUT_DIR="$ROOT/dist/pkg"
-VERSION="0.3.3-1"
+VERSION="0.3.4-1"
 BIN="$ROOT/dist/rise-mode-lcd-x86_64"
 
 mkdir -p "$OUT_DIR"
