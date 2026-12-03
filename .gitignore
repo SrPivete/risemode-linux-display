@@ -35,3 +35,6 @@ tests/test_core
 
 # Contexto local para revisão por IA (não publicar)
 PROJECT_STATUS.md
+# Arquivos locais do autor (nao commitar)
+packaging/rise-mode-lcd.desktop
+packaging/rise-mode-lcd.svg
