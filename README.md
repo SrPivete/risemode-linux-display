@@ -106,7 +106,7 @@ The menu allows installing, updating, uninstalling, diagnosing, testing the temp
 #### Debian/Ubuntu (.deb)
 
 ```bash
-curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.3.3/rise-mode-lcd_0.3.3-1_amd64.deb -o rise-mode-lcd.deb
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/1.0.0/rise-mode-lcd_1.0.0-1_amd64.deb -o rise-mode-lcd.deb
 sudo dpkg -i rise-mode-lcd.deb
 sudo apt-get install -f   # if a dependency is missing
 ```
@@ -114,7 +114,7 @@ sudo apt-get install -f   # if a dependency is missing
 #### Fedora/RHEL (.rpm)
 
 ```bash
-curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/0.3.3/rise-mode-lcd-0.3.3-1.x86_64.rpm -o rise-mode-lcd.rpm
+curl -L https://github.com/SrPivete/risemode-linux-display/releases/download/1.0.0/rise-mode-lcd-1.0.0-1.x86_64.rpm -o rise-mode-lcd.rpm
 sudo dnf install -y rise-mode-lcd.rpm
 ```
 
