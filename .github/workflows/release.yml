@@ -6,6 +6,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   publish:
@@ -137,6 +139,18 @@ jobs:
             && ls -la SHA256SUMS.minisig \
             || { echo "::warning::assinatura falhou; seguindo sem assinatura"; rm -f SHA256SUMS.minisig; }
           rm -f minisign.key
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-path: |-
+            rise-mode-lcd-x86_64
+            rise-mode-lcd-x86_64-debug
+            rise-mode-lcd-aarch64
+            install.sh
+            rise-mode-lcd_amd64.deb
+            rise-mode-lcd.x86_64.rpm
+            SHA256SUMS
 
       - name: Publicar release
         env:

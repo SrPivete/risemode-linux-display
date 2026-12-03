@@ -164,6 +164,20 @@ systemctl --user start rise-mode-lcd
 
 > O display mostra **0-99 °C**; valores fora da faixa são limitados. O "C" do painel é fixo e não é controlado pelo software.
 
+### Verificando os downloads
+
+Todo release traz um `SHA256SUMS` com os checksums de todos os assets:
+
+```bash
+sha256sum -c <(grep -E 'deb|rpm|x86_64$' SHA256SUMS)
+```
+
+Os assets também são **attestados pelo GitHub Actions** (provenance de build assinada pela identidade do CI — sem chaves para gerenciar, nada a perder). Para confirmar que um artefato foi construído pelo workflow deste repositório:
+
+```bash
+gh attestation verify rise-mode-lcd-x86_64 -R SrPivete/risemode-linux-display
+```
+
 ## Gerenciamento via `install.sh`
 
 ```bash
