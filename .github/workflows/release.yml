@@ -124,8 +124,10 @@ jobs:
           set +e
           PRERELEASE=""
           LATEST=""
+          # Politica: tudo antes da 2.0.0 e pre-release de teste; so 2.* sai como stable/latest.
           case "$VERSION" in
-            0.*) PRERELEASE="--prerelease"; LATEST="--latest=false" ;;
+            2.*) : ;;
+            *) PRERELEASE="--prerelease"; LATEST="--latest=false" ;;
           esac
           ASSETS="rise-mode-lcd-x86_64 rise-mode-lcd-x86_64-debug install.sh SHA256SUMS"
           if [ -f "rise-mode-lcd_${VERSION}-1_amd64.deb" ]; then
