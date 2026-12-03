@@ -24,7 +24,7 @@ Timing and packet details recovered from the original driver are documented in [
 - **Real CPU temperature**: Intel uses the average of `Core N` (`coretemp`); AMD uses `Tdie`/`Tccd`, with `Tctl` as fallback (`k10temp`/`zenpower`)
 - **HID protocol**: sends the descriptor report (11 bytes on this unit, byte 1 = temperature); `--report 24`/`both` to diagnose variants — device `0xAA88:0x8666` (0-99 °C)
 - **Zero runtime dependencies**: static C11 binary (musl), no GTK, no tray
-- **Two installation modes**: user (`~/.local/bin` + systemd user) and system (`/usr/bin` + systemd system)
+- **System install**: `/usr/bin` + systemd system service (requires root — one daemon, one lock, no user/system duplication)
 - **Visual alerts**: `--threshold 80` and `--heartbeat` blink by alternating temp and 0 every 1s
 - **Display errors**: alternates `88` and `11` (max segment contrast; the panel latches at ~1 Hz) with a rate per error — E1 toggles every 1s (missing sensor), E2 every 2s (missing USB), E3 every 3s (invalid temperature); the exact code shows in `--probe`/journal
 
@@ -70,16 +70,10 @@ docs/         — architecture notes and official-driver analysis
 
 ## Installation
 
-### User mode (default) — `~/.local/bin` + systemd user
+### System install — `/usr/bin` + systemd system service (requires root)
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | bash
-```
-
-### System mode (recommended for servers/bare metal) — `/usr/bin` + systemd system
-
-```bash
-curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | sudo bash -s -- --system
+curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh | sudo bash -s --
 ```
 
 > `raw.githubusercontent.com` may cache for a few minutes. For the immediate latest version, use `git clone` (below).
@@ -89,14 +83,13 @@ curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main
 ```bash
 git clone https://github.com/SrPivete/risemode-linux-display
 cd risemode-linux-display
-sudo ./install.sh install --system   # system mode
-./install.sh install                 # user mode
+sudo ./install.sh install           # system: /usr/bin + systemd service
 ```
 
 ### Interactive menu
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh -o install.sh
+curl -sSL https://raw.githubusercontent.com/SrPivete/risemode-linux-display/main/install.sh -o install.sh && sudo bash install.sh
 bash install.sh
 ```
 
@@ -127,24 +120,24 @@ The packages install the binary to `/usr/bin/rise-mode-lcd-x86_64`, the udev rul
 
 ```bash
 # Quick test (fixed 42°C) — stop the daemon first, it overwrites every 1s
-systemctl --user stop rise-mode-lcd
-~/.local/bin/rise-mode-lcd-x86_64 --temp 42 --once
-systemctl --user start rise-mode-lcd
+sudo systemctl stop rise-mode-lcd
+/usr/bin/rise-mode-lcd-x86_64 --temp 42 --once
+sudo systemctl start rise-mode-lcd
 
 # Sensor and hidraw diagnosis
-~/.local/bin/rise-mode-lcd-x86_64 --probe
+/usr/bin/rise-mode-lcd-x86_64 --probe
 
 # If the display doesn't change, test the report size with the daemon stopped
-~/.local/bin/rise-mode-lcd-x86_64 --temp 42 --once --report 11
-~/.local/bin/rise-mode-lcd-x86_64 --temp 42 --once --report 24
-~/.local/bin/rise-mode-lcd-x86_64 --temp 42 --once --report both
+/usr/bin/rise-mode-lcd-x86_64 --temp 42 --once --report 11
+/usr/bin/rise-mode-lcd-x86_64 --temp 42 --once --report 24
+/usr/bin/rise-mode-lcd-x86_64 --temp 42 --once --report both
 
 # Daemon with thermal alert + watchdog
-~/.local/bin/rise-mode-lcd-x86_64 --threshold 80 --heartbeat
+/usr/bin/rise-mode-lcd-x86_64 --threshold 80 --heartbeat
 
 # Custom interval (2000 ms; below 1000 can fight the panel latch) / force a specific hidraw
-~/.local/bin/rise-mode-lcd-x86_64 --interval 2000
-~/.local/bin/rise-mode-lcd-x86_64 --device hidraw3
+/usr/bin/rise-mode-lcd-x86_64 --interval 2000
+/usr/bin/rise-mode-lcd-x86_64 --device hidraw3
 ```
 
 ### Available flags
@@ -181,22 +174,22 @@ gh attestation verify rise-mode-lcd-x86_64 -R SrPivete/risemode-linux-display
 ## Management via `install.sh`
 
 ```bash
-./install.sh install         # installs everything (user mode)
-./install.sh install --system  # installs everything (system mode, /usr/bin)
-./install.sh update          # updates the binary and restarts the service
-./install.sh uninstall       # removes binary, udev, service and autostart
-./install.sh doctor          # full diagnosis
-./install.sh enable          # enables auto-start
-./install.sh disable         # disables auto-start
-./install.sh status          # shows current state (auto-detects mode)
-./install.sh test 42         # sends 42°C once
+sudo ./install.sh install     # installs everything (system: /usr/bin + systemd)
+sudo ./install.sh install    # installs everything (/usr/bin + systemd)
+sudo ./install.sh update      # updates the binary and restarts the service
+sudo ./install.sh uninstall   # removes binary, udev rule and service
+sudo ./install.sh doctor      # full diagnosis
+sudo ./install.sh enable      # enables auto-start
+sudo ./install.sh disable     # disables auto-start
+./install.sh status           # shows current state
+sudo ./install.sh test 42     # sends 42°C once
 ```
 
 Add `--system` to any command to operate in system mode. With no arguments and in a terminal, opens the interactive menu.
 
 ## Diagnosis (`doctor`)
 
-Checks: installed binary, USB device `AA88:8666`, `/dev/hidraw*` interface and permissions, CPU sensors (`coretemp`/`k10temp`/`zenpower`), udev rule, systemd/autostart service, and a test send at 42°C.
+Checks: installed binary, USB device `AA88:8666`, `/dev/hidraw*` interface and permissions, CPU sensors (`coretemp`/`k10temp`/`zenpower`), udev rule, systemd service, and a test send at 42°C.
 
 ## Requirements
 

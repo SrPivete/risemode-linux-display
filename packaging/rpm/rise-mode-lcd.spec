@@ -1,5 +1,5 @@
 Name:           rise-mode-lcd
-Version:        1.1.1
+Version:        1.2.0
 Release:        1%{?dist}
 Summary:        CPU temperature on Rise Mode Aura Ice 7-segment display
 License:        MIT
@@ -54,6 +54,11 @@ udevadm control --reload-rules 2>/dev/null || true
 /usr/lib/udev/rules.d/99-rise-mode-lcd.rules
 
 %changelog
+* Thu Dec 03 2026 SrPivete <pivete@users.noreply.github.com> - 1.2.0-1
+- BREAKING: user install mode removed; system is the only mode (requires root)
+- install.sh: single code path, no autostart fallback, --system accepted as no-op
+- Test lock for root moved to /run (sudo --once and root daemon share the same path)
+
 * Thu Dec 03 2026 SrPivete <pivete@users.noreply.github.com> - 1.1.1-1
 - First release with build attestations (keyless, GitHub-signed)
 - Security policy, private vulnerability reporting, dependabot for actions

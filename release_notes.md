@@ -1,3 +1,18 @@
+## Rise Mode Linux Display 1.2.0
+
+⚠️ **BREAKING: modo user removido** — system é o único modo de instalação (requer root). Test pre-release do ciclo 1.x.
+⚠️ **BREAKING: user install mode removed** — system is the only install mode (requires root). Test pre-release of the 1.x cycle.
+
+### Novidades / What's new (1.2.0)
+
+- **`install.sh` com caminho único**: instala em `/usr/bin` + serviço systemd system; **requer root/sudo** (`curl ... | sudo bash -s --`); sem autostart `.desktop`, sem systemd user, sem duality user/system; a flag `--system` é aceita como no-op por compatibilidade / **`install.sh` with a single code path**: installs to `/usr/bin` + systemd system service; **requires root/sudo**; no `.desktop` autostart, no systemd user, no user/system duality; `--system` accepted as a no-op
+- Por quê: elimina a duplicata de execução (dois daemons possíveis) e a classe de bugs user/system (lock dividido, XDG vs /tmp) / why: eliminates run duplication (two possible daemons) and the user/system bug class (split lock, XDG vs /tmp)
+- **Lock do `--once`**: processos root usam `/run/rise-mode-lcd-0.test` (root-owned — nenhum usuário forja o lock); usuários usam `XDG_RUNTIME_DIR` / root processes use `/run/...` (root-owned lock); users use `XDG_RUNTIME_DIR`
+- **Reverter para user mode?** `git checkout 1.1.1 -- install.sh` restaura o instalador antigo / to restore the old installer, check out `1.1.1`
+- Documentação (READMEs EN/PT e wiki) atualizada: instalação system como único caminho, comandos com `sudo`, `systemctl` do sistema / docs updated: system as the only path, `sudo` commands
+
+---
+
 ## Rise Mode Linux Display 1.1.1
 
 **Test pre-release**: primeira release com **build attestations** — cada asset recebe um documento assinado pela identidade do CI (keyless, sem chaves). Nenhuma mudança de código; valide com:

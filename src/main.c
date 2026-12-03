@@ -33,7 +33,7 @@
 #include "util.h"
 
 #define INTERVAL_MS 1000 /* official driver uses a 1000 ms timer (docs/OFFICIAL-BEHAVIOR.md) */
-#define APP_VERSION "1.1.1"
+#define APP_VERSION "1.2.0"
 #define TEST_LOCK_TTL 5
 
 static volatile sig_atomic_t g_shutdown = 0;
@@ -43,8 +43,10 @@ static void sig_handler(int sig) { (void)sig; g_shutdown = 1; }
 /* ---------- Test lock (--once pauses the daemon for a while) ---------- */
 static void test_lock_path(char *p, size_t n)
 {
-    /* XDG_RUNTIME_DIR is 0700 and owned by the user; /tmp is world-writable
-       and lets any local user keep the lock "fresh" to silence the daemon. */
+    /* root (system daemon e sudo --once): /run é root-owned — nenhum usuário
+       consegue forjar o lock e root sempre acha o mesmo arquivo. Usuários:
+       XDG_RUNTIME_DIR (0700). /tmp só como último recurso. */
+    if (getuid() == 0) { snprintf(p, n, "/run/rise-mode-lcd-0.test"); return; }
     const char *rd = getenv("XDG_RUNTIME_DIR");
     if (rd && *rd) snprintf(p, n, "%s/rise-mode-lcd-%u.test", rd, (unsigned)getuid());
     else snprintf(p, n, "/tmp/rise-mode-lcd-%u.test", (unsigned)getuid());
